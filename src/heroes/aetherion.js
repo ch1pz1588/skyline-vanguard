@@ -69,6 +69,8 @@ export class Aetherion extends Hero {
   // ---- crosshairs ---------------------------------------------------------------------------------------
   enter() {
     super.enter(); const tx = reticleTextures(); if (!tx) return; const g = this.g, glow = this.pal.glow;
+    // (0.23: enter() also runs on every respawn and mission start. The crosshairs made the last time were left in the scene: 12 lost objects each time)
+    if (this.ui) { for (const s of this.uiAll()) { s.parent && s.parent.remove(s); s.material.dispose(); } this.ui = null; }
     this.ui = { hand: [sight(tx.hand, glow), sight(tx.hand, glow)], dot: [sight(tx.dot, 0xffffff, 41), sight(tx.dot, 0xffffff, 41)], big: sprite(tx.big, glow, 42), fill: sprite(tx.fill, glow, 41), locks: [] };
     for (let i = 0; i < C.maxLocks; i++) this.ui.locks.push(sprite(tx.lock, RED, 41));
     for (const s of this.uiAll()) g.scene.add(s);

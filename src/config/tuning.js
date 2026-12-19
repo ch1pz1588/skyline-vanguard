@@ -9,7 +9,8 @@ export const T = {
   // slideOne = the single-hand slide, maxArm = maxArmLength, unstick = unStickDistance, hist = velocityHistorySize, velLimit = velocityLimit,
   // jumpMul / maxJump = jumpMultiplier / maxJumpSpeed as Gorilla Tag ships them (1.1 and 6.5; a tagger gets 1.3 and 8.5). Heroes override
   // jumpMul, maxJump and cling (grip to hang on walls) in their own data. skim: hands don't catch while a power carries you fast.
-  loco: { hands: true, radius: 0.05, precision: 0.995, slide: 0.03, slideOne: 0.001, maxArm: 1.5, unstick: 1, hist: 8, velLimit: 0.3, jumpMul: 1.1, maxJump: 6.5, gravity: 9.81, friction: 0.6, bounce: 0, cling: false, skim: true,
+  loco: { boost: 1.08, // 0.24: every form moves 8% faster on its hands and on the stick (applied once, in player.setLoco; flight, swinging and dashes are their own speeds and are not touched)
+    hands: true, radius: 0.05, precision: 0.995, slide: 0.03, slideOne: 0.001, maxArm: 1.5, unstick: 1, hist: 8, velLimit: 0.3, jumpMul: 1.1, maxJump: 6.5, gravity: 9.81, friction: 0.6, bounce: 0, cling: false, skim: true,
     // bars (not in Gorilla Tag): grab reach from the bar, shortest arm, extra speed when you let go mid-swing, rowing strength, swing damping
     hookR: 0.15, hookMin: 0.22, barFling: 1.1, sweep: 5, hangDrag: 0.06 },
   melee: { minSpeed: 2.0, base: 9, perSpeed: 3.2, cooldown: 0.28, radius: 0.13, maxDamage: 70, hardSpeed: 4.5 }, // hardSpeed: a full-arm punch (m/s), which lands with a jolt and a split-second freeze

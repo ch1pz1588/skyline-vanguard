@@ -24,7 +24,7 @@ import { World, REGIONS } from '../world/world.js';
 import { Activities } from './activities.js';
 import { TitleMenu } from '../ui/title.js';
 import { setBodyHeight, BODY } from './player.js';
-import { MISSION_BY_ID, MASTERY } from '../data/content.js';
+import { MISSION_BY_ID, MASTERY, MISSIONS } from '../data/content.js';
 import { buildCityMeshes, installLights, shared, WHEEL } from '../world/city.js';
 import { prebuild as prebuildEnemies } from '../enemies/models.js';
 import { Chips } from './chips.js';
@@ -191,7 +191,33 @@ export class Game {
     const yy = y + 44 + Math.ceil(W.beacons.length / 2) * 62 + 14; const n = Object.keys(REGIONS).filter((k) => regs[k]).length;
     p.text(`Regions explored: ${n} / ${Object.keys(REGIONS).length}    Treasure chests: ${this.chests ? this.chests.found() : 0} / ${this.chests ? this.chests.total : 0}`, x, yy + 16, { size: 24, color: '#ffd24a', maxW: w - 440 });
     p.btn(pre + 'arena', x + w - 420, yy - 14, 420, 52, 'BATTLE HUB  (PvP arena)', () => { this.setPaused(false); this.arena.travel(); }, { size: 26, fill: '#8a4a12' });
-    if (this.drawActivities) this.drawActivities(p, x, yy + 40, w, h - (yy + 40 - y), pre);
+    const mapS = Math.min(430, h - (yy + 44 - y)); // 0.24: a real map of the city on the right, the activity list keeps the left
+    if (this.drawActivities) this.drawActivities(p, x, yy + 40, w - mapS - 24, h - (yy + 40 - y), pre);
+    this.drawCityMap(p, x + w - mapS, yy + 44, mapS);
+  }
+  /**
+   * The city from above: blocks, the tower, you, your squad, and every mission where it is. Each kind of mission has its own mark
+   * (crossed swords = fight, shield = defend, skull = boss, ! = the rest); the one being played is ringed in white and labelled ACTIVE;
+   * ones you have won carry a green tick.
+   */
+  drawCityMap(p, x, y, s) {
+    const c = p.ctx, E = 350, sx = (wx) => x + (wx + E) / (2 * E) * s, sy = (wz) => y + (wz + E) / (2 * E) * s, M = this.missions, act = (M && M.active && M.active.id) || (this.net && this.net.live && this.net.live.id) || null, done = Save.data.done || {};
+    p.rect(x, y, s, s, '#0a1224', 12, '#3a66c8', 3); c.fillStyle = '#16233f'; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) c.fillRect(sx(i * 72 - 24), sy(j * 72 - 24), 48 / (2 * E) * s, 48 / (2 * E) * s);
+    c.fillStyle = '#5cd6ff'; c.fillRect(sx(-15), sy(-15), 30 / (2 * E) * s + 2, 30 / (2 * E) * s + 2); p.text('HQ', sx(0), sy(0) - 12, { size: 16, weight: 700, align: 'center', color: '#5cd6ff' });
+    const marks = [];
+    for (const m of MISSIONS) { const at = m.site || m.at; if (!at || m.kind === 'training' || Math.abs(at[0]) > E || Math.abs(at[1]) > E) continue; const mx = sx(at[0]), my = sy(at[1]), on = m.id === act, col = m.kind === 'defend' ? '#5cd6ff' : m.kind === 'boss' ? '#ff7a1a' : m.kind === 'eliminate' || m.kind === 'heist' || m.kind === 'clear' ? '#ff5a4a' : '#ffd24a';
+      if (on) { c.beginPath(); c.arc(mx, my, 21, 0, 6.283); c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke(); }
+      c.beginPath(); c.arc(mx, my, 14, 0, 6.283); c.fillStyle = '#060a16'; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 3; c.lineCap = 'round';
+      if (m.kind === 'defend') { c.beginPath(); c.moveTo(mx - 7, my - 7); c.lineTo(mx + 7, my - 7); c.lineTo(mx + 7, my + 1); c.lineTo(mx, my + 8); c.lineTo(mx - 7, my + 1); c.closePath(); c.fill(); }
+      else if (m.kind === 'eliminate' || m.kind === 'heist' || m.kind === 'clear') { c.beginPath(); c.moveTo(mx - 7, my - 7); c.lineTo(mx + 7, my + 7); c.moveTo(mx + 7, my - 7); c.lineTo(mx - 7, my + 7); c.stroke(); }
+      else if (m.kind === 'boss') { c.beginPath(); c.arc(mx, my - 2, 6, 0, 6.283); c.fill(); c.fillRect(mx - 4, my + 3, 8, 5); }
+      else p.text('!', mx, my + 7, { size: 22, weight: 700, align: 'center', color: col });
+      if (done[m.id]) { c.beginPath(); c.moveTo(mx + 6, my - 15); c.lineTo(mx + 11, my - 10); c.lineTo(mx + 19, my - 20); c.strokeStyle = '#7dffa0'; c.lineWidth = 4; c.stroke(); }
+      const right = mx < x + s - 150; p.text(on ? m.name + '  ACTIVE' : m.name, mx + (right ? 20 : -20), my + 5, { size: 15, weight: on ? 700 : 400, align: right ? 'left' : 'right', color: on ? '#ffffff' : '#b9c6ea', maxW: 150 }); marks.push({ id: m.id, kind: m.kind, x: at[0], z: at[1], active: on, done: !!done[m.id] });
+    }
+    const dot = (h, col, label) => { if (!h || h.y < -400 || Math.abs(h.x) > E || Math.abs(h.z) > E) return; c.beginPath(); c.arc(sx(h.x), sy(h.z), 6, 0, 6.283); c.fillStyle = col; c.fill(); c.strokeStyle = '#000'; c.lineWidth = 2; c.stroke(); if (label) p.text(label, sx(h.x), sy(h.z) - 9, { size: 14, weight: 700, align: 'center', color: col }); };
+    if (this.net) for (const pr of this.net.peers.values()) dot(pr.head, '#7dffa0', pr.name || 'Hero'); dot(this.rig.head, '#ffffff', 'YOU');
+    p.text('N', x + s - 16, y + 20, { size: 16, weight: 700, align: 'center', color: '#5d6b95' }); this.mapMarks = marks;
   }
   /** Is a point on the HQ roof (the safe zone: no damage, no roaming enemies)? */
   atHQ(p = this.rig.head) { return Math.abs(p.x) < 15.5 && Math.abs(p.z) < 15.5 && p.y > HUB_SPAWN.y - 2 && p.y < HUB_SPAWN.y + 14; }
@@ -341,7 +367,7 @@ export class Game {
       this.spirits && this.spirits.preUpdate(dt); // grabbing and holding spirits (a busy hand gives the hero no input)
       this.dex.preUpdate(); // Y: the hero tablet
       P.update(rdt); rig.finishMove(inp);
-      this.gestures.update(rdt); this.hero.update(dt); this.combat.melee(dt);
+      this.gestures.update(rdt); this.fx.scope++; try { this.hero.update(dt); } finally { this.fx.scope--; } this.combat.melee(dt);
       this.enemies.update(dt); this.projectiles.update(dt);
       this.missions && this.missions.update(dt); this.activities && this.activities.update(dt);
       this.spirits && this.spirits.update(dt);

@@ -31,8 +31,8 @@ check('walk off and after a while the copy is let go of', !gone.built, JSON.stri
 const solid = await ev(() => { const g = window.__SV.game, M = g.mirror, h = g.collision.raycast(M.c.x - 2, M.c.y + 1, M.c.z, 1, 0, 0, 6); return { t: h ? +h.t.toFixed(2) : null }; });
 check('the mirror is solid (you cannot walk into the glass)', solid.t !== null && solid.t > 1.7 && solid.t < 2.1, JSON.stringify(solid));
 // first-person forearms
-const arms = await ev(() => { const S = window.__SV, g = S.game; S.hub('tempestforge'); S.step(5); const f = g.hero.arms.arms[1].fore, a = { model: !!f.geometry.userData.shared, map: !!f.material.map, tris: f.geometry.index.count / 3 }; S.hub('aetherion'); S.step(5); const f2 = g.hero.arms.arms[1].fore; return { tempest: a, aetherion: { model: !!f2.geometry.userData.shared, map: !!f2.material.map } }; });
-check('in first person Tempest Forge wears his model\'s own forearms (other heroes keep the built-in ones)', arms.tempest.model && arms.tempest.map && arms.tempest.tris > 500 && !arms.aetherion.model && !arms.aetherion.map, JSON.stringify(arms));
+const arms = await ev(() => { const S = window.__SV, g = S.game; S.hub('tempestforge'); S.step(5); const f = g.hero.arms.arms[1].fore, a = { model: !!f.geometry.userData.shared, map: !!f.material.map, tris: f.geometry.index.count / 3 }; S.hub('bastion'); S.step(5); const f2 = g.hero.arms.arms[1].fore; return { tempest: a, aetherion: { model: !!f2.geometry.userData.shared, map: !!f2.material.map } }; });
+check('in first person Tempest Forge wears his model\'s own forearms (a hero without a model of his own, Bastion here, keeps the built-in ones; the key is still called aetherion in this test)', arms.tempest.model && arms.tempest.map && arms.tempest.tris > 500 && !arms.aetherion.model && !arms.aetherion.map, JSON.stringify(arms));
 const errs = t.errors.filter((e) => !/ERR_TUNNEL|fonts\.g|GPU stall/.test(e));
 check('no page errors', errs.length === 0, JSON.stringify(errs.slice(0, 3)));
 await t.close(); console.log(fails ? `FAILED ${fails}` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

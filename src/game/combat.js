@@ -151,7 +151,8 @@ export class Combat {
   shockwave(pos, radius, dmg, { thick = 1.6, hex = 0xffb060 } = {}) {
     const g = this.g; g.fx.ring(pos, new THREE.Vector3(0, 1, 0), hex, radius, 0.45); g.fx.burst(pos, hex, 18, radius * 1.4, 0.1, 0.5); g.sfx.play('stomp', pos, 1.2);
     const head = g.rig.head, P = g.player; const dx = P.c.x - pos.x, dz = P.c.z - pos.z; const d = Math.hypot(dx, dz); const feet = P.floorY;
-    if (d < radius + 0.3 && feet - pos.y < 2.4) { P.damage(dmg * (1 - d / (radius + 1) * 0.4), pos); P.vel.y = Math.max(P.vel.y, 7); P.vel.x += dx / (d || 1) * 6; P.vel.z += dz / (d || 1) * 6; }
+    if (d < radius + 0.3 && feet - pos.y < 2.4 && g.collision.clear(pos.x, pos.y + 0.8, pos.z, P.c.x, P.c.y, P.c.z)) { P.damage( // (0.24: a wall between you and the slam stops it)
+      dmg * (1 - d / (radius + 1) * 0.4), pos); P.vel.y = Math.max(P.vel.y, 7); P.vel.x += dx / (d || 1) * 6; P.vel.z += dz / (d || 1) * 6; }
     if (head.distanceTo(pos) < radius * 3) P.shake = Math.max(P.shake, 0.6);
   }
 

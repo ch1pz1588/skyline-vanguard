@@ -179,8 +179,9 @@ check('Tempest Forge: both grips + both triggers with hands together transform (
 await inj(); await step(3);
 // ---- Bastion: A throws the shield (Ricochet Throw), it comes back to the arm (his new controls: brawlers.mjs)
 await ev(() => window.__SV.start('bastion', 'patrol')); await inj(); await step(3); await ev(() => { window.__SV.game.player.teleport(0, 170, 30, Math.PI); });
-await inj({ a: true }); await step(2); await inj(); await step(4); const sOut = await ev(() => !window.__SV.game.hero.basic.inHand && !window.__SV.game.hero.shieldMesh.visible); await step(300); const sBack = await ev(() => window.__SV.game.hero.basic.inHand && window.__SV.game.hero.shieldMesh.visible);
-check('Bastion: A throws the shield (Ricochet Throw) and it returns to the arm', sOut && sBack, JSON.stringify({ sOut, sBack }));
+await inj({ a: true }); await step(2); await inj(); await step(4); const aDoes = await ev(() => !window.__SV.game.hero.basic.inHand); // (0.24: A no longer throws; the throw is the arm motion)
+for (const z of [-0.3, -0.25, -0.2, -0.15, -0.1, -0.08]) { await inj({ grip: 1, p: [0.3, 1.3, z] }); await step(1); } for (const z of [-0.2, -0.35, -0.5, -0.65, -0.8]) { await inj({ grip: 1, p: [0.3, 1.3, z] }); await step(1); } await inj({ p: [0.3, 1.3, -0.8] }); await step(3); const sOut = await ev(() => !window.__SV.game.hero.basic.inHand && !window.__SV.game.hero.shieldMesh.visible); await step(300); const sBack = await ev(() => window.__SV.game.hero.basic.inHand && window.__SV.game.hero.shieldMesh.visible);
+check('Bastion: the A button does not throw the shield any more; grip, pull back, swing forward and let go throws it, and it returns to the arm', !aDoes && sOut && sBack, JSON.stringify({ aDoes, sOut, sBack }));
 // ---- Threadrunner (the Webrunner kit): grip = Web Shot (marks), trigger = Web Swing, grip on a line = pull / zip, both grips = Web Slam
 const W = await ev(() => { try {
   const S = window.__SV, g = S.game, out = {}; S.start('threadrunner', 'patrol'); g.missions.stop(); S.step(5); g.player.teleport(-259, 0.2, -288, 0); S.step(30); g.enemies.clear();

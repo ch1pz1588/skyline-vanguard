@@ -36,7 +36,7 @@ export class Missions {
     if (!Save.data.seenIntro) { // first mission ever: show the three most useful controls
       Save.data.seenIntro = true; Save.commit(); const c = g.hero.def.controls; [c[0], c[1], 'Menu: the button on your left wrist, or click both thumbsticks'].forEach((t, i) => setTimeout(() => { if (g.mode === 'world' && g.hud) g.hud.toast(t, 0x7fd8ff, 6); }, 1800 + i * 500));
     }
-    ({ roam: () => { this.setObjective('Free roam: find the hero spirits'); }, training: () => this.startTraining(), patrol: () => { this.setObjective('Patrol the city. Demon attacks will appear.'); }, heist: () => this.startHeist(), survival: () => { this.setObjective('Survive the drone swarm'); }, rescue: () => this.startRescue(), boss: () => this.startBoss(), race: () => this.startRace(), collect: () => this.startCollect(), clear: () => this.startClear() })[m.kind]();
+    ({ roam: () => { this.setObjective('Free roam: find the hero spirits'); }, training: () => this.startTraining(), patrol: () => { this.setObjective('Patrol the city. Demon attacks will appear.'); }, heist: () => this.startHeist(), survival: () => { this.setObjective('Survive the drone swarm'); }, rescue: () => this.startRescue(), boss: () => this.startBoss(), race: () => this.startRace(), collect: () => this.startCollect(), clear: () => this.startClear(), eliminate: () => this.startEliminate(), defend: () => this.startDefend() })[m.kind]();
   }
   /** A squad member joins the host's mission: no spawning here, the host's enemies and objective are mirrored over the network. */
   startGuest(id) {
@@ -45,6 +45,7 @@ export class Missions {
     this.g.hud && this.g.hud.toast(m.name.toUpperCase(), 0xffffff, 1.4);
   }
   stop() {
+    if (this.df && this.df.mesh) { const m = this.df.mesh; m.parent && m.parent.remove(m); m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } this.df = null; this.el = null;
     clearTimeout(this.endTimer); this.train = null; this.g.props && this.g.props.board.invalidate(); this.g.enemies.auth = this.g.worldHost ? this.g.worldHost() : true; this.state = 'idle'; this.active = null; this.clearBeacons(); this.hostageGroupClear(); this.boss = null; this.g.enemies.clearActivity(); this.g.projectiles && this.g.projectiles.clearAll(); this.clearExtras(); this.loc = null;
   }
   setObjective(a, b = '') { this.objective = a; this.sub = b; }
@@ -107,6 +108,8 @@ export class Missions {
       case 'race': this.updateRace(dt); break;
       case 'collect': this.updateCollect(dt); break;
       case 'clear': this.updateClear(dt); break;
+      case 'eliminate': this.updateEliminate(dt); break;
+      case 'defend': this.updateDefend(dt); break;
     }
   }
   updatePatrol(dt) {
@@ -124,6 +127,39 @@ export class Missions {
       if (left === 0) { this.clearBeacons(); this.event = null; this.events++; this.g.reward(120, 60, g.rig.head.clone()); this.g.hud && this.g.hud.toast(`ATTACK STOPPED (${this.events}/3)`, 0x7dffa0, 1); this.setObjective('Patrol the city. Demon attacks will appear.', `${this.events}/3 crimes stopped`); this.eventT = 12; if (this.events >= 3) this.complete(); }
     } else this.sub = `Next attack in ${Math.max(0, Math.ceil(this.eventT))} s  -  ${this.events}/3 stopped`;
   }
+  // ---- 0.24: Enemy Elimination (go to the marked place, defeat `count` demons) and Area Defense (hold the relay through `waves` waves) ----
+  /** Everybody's head: yours and your squad's. */
+  heads() { const g = this.g, out = [g.rig.head]; if (g.net) for (const p of g.net.peers.values()) if (p.head && p.head.y > -400) out.push(p.head); return out; }
+  startEliminate() { const st = this.active.site; if (st) this.loc = { x: st[0], z: st[1], y: Math.max(0, this.g.collision.groundHeight(st[0], st[1], 1e4)) }; const L = this.loc; this.el = { arrived: false, spawned: 0, total: this.active.count || 12 }; this.beacon(L.x, L.z, L.y, 0xff5a4a); this.setObjective(`Go to the demon nest`, 'Follow the red beam'); }
+  updateEliminate(dt) {
+    const g = this.g, E = this.el, L = this.loc; if (!E) return;
+    if (!E.arrived) { let d = 1e9; for (const h of this.heads()) d = Math.min(d, Math.hypot(h.x - L.x, h.z - L.z)); this.setObjective('Go to the demon nest', `${Math.round(d)} m away: follow the red beam`); if (d > 45) return; E.arrived = true; g.hud && g.hud.toast('DEFEAT THE DEMONS', 0xff5a4a, 1.4); g.sfx.play('alarm', null, 0.4); }
+    const alive = this.aliveCount(), done = E.spawned - alive;
+    // they come a handful at a time, never more than six at once, until the whole count has appeared
+    if (alive < 4 && E.spawned < E.total) { const n = Math.min(3, E.total - E.spawned); for (let i = 0; i < n; i++) { const k = E.spawned % 7 === 6 ? 'brute' : E.spawned % 3 === 2 ? 'drone' : 'thug'; if (k === 'drone') this.spawnAir(L.x, L.z, 24); else this.spawnGround(k, L.x, L.z, 26); E.spawned++; } }
+    this.setObjective(`${this.active.name}: ${done} / ${E.total} defeated`, `${alive} in the fight`);
+    if (E.spawned >= E.total && alive === 0 && this.state === 'running') this.complete();
+  }
+  startDefend() {
+    const g = this.g, L = this.loc, m = this.active; this.df = { hp: m.relayHp || 100, max: m.relayHp || 100, wave: 0, wait: 6, total: m.waves || 4, mesh: null };
+    const grp = new THREE.Group(); grp.name = 'relay'; const post = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 5, 8), new THREE.MeshBasicMaterial({ color: 0x24324f })); post.position.y = 2.5; const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.8), new THREE.MeshBasicMaterial({ color: 0x5cd6ff })); lamp.position.y = 5.8; grp.add(post, lamp); grp.position.set(L.x, L.y, L.z); g.scene.add(grp); this.df.mesh = grp; this.df.lamp = lamp;
+    this.beacon(L.x, L.z, L.y, 0x5cd6ff); this.setObjective('Hold the Relay', 'Get to the blue beam before the first wave');
+  }
+  updateDefend(dt) {
+    const g = this.g, D = this.df, L = this.loc; if (!D || this.state !== 'running') return; const alive = this.aliveCount(); D.lamp.rotation.y += dt * 2;
+    if (alive === 0) { D.wait -= dt; if (D.wait <= 0) {
+      if (D.wave >= D.total) { this.complete(); return; } D.wave++; D.wait = 6; g.hud && g.hud.toast(`WAVE ${D.wave} / ${D.total}`, 0xffffff, 1.2); g.sfx.play('alarm', null, 0.4);
+      const n = 3 + D.wave; for (let i = 0; i < n; i++) { const e = this.spawnGround('thug', L.x, L.z, 44); if (e) { e.home.set(L.x, e.home.y, L.z); e.forRelay = true; } } if (D.wave >= 2) for (let i = 0; i < D.wave; i++) this.spawnAir(L.x, L.z, 40); if (D.wave === D.total) this.spawnGround('brute', L.x, L.z, 40);
+    } }
+    // demons that get to the relay tear at it: each one within 7 m takes 2% a second
+    let at = 0; for (const e of g.enemies.list) { if (!e.alive || e.passive || e.ambient) continue; if (Math.hypot(e.pos.x - L.x, e.pos.z - L.z) < 7 && Math.abs(e.pos.y - L.y) < 8) at++; }
+    if (at) { D.hp = Math.max(0, D.hp - at * 2 * dt); if (Math.random() < 0.2) g.fx.sparkAt(L.x + (Math.random() - 0.5) * 1.5, L.y + 1 + Math.random() * 4, L.z + (Math.random() - 0.5) * 1.5, 0, 2, 0, 0xff5a4a, 0.08, 0.5, 2, 1); }
+    D.lamp.material.color.setHex(at ? 0xff5a4a : 0x5cd6ff);
+    this.setObjective(`Hold the Relay: wave ${Math.max(1, D.wave)} of ${D.total}`, `Relay ${Math.ceil(D.hp / D.max * 100)}%   ${alive ? alive + ' demons left' + (at ? ' (' + at + ' AT THE RELAY)' : '') : D.wave >= D.total ? 'Holding...' : 'Next wave in ' + Math.max(0, Math.ceil(D.wait))}`);
+    if (D.hp <= 0) this.fail('the relay was destroyed');
+  }
+  /** Remember that a mission was won (the map ticks it). */
+  markDone(id) { if (!id) return; Save.data.done = Save.data.done || {}; Save.data.done[id] = (Save.data.done[id] || 0) + 1; Save.commit(); }
   updateHeist(dt) {
     const left = this.aliveCount(); this.setObjective('Clear Meridian Trust Bank', `${left} enemies left`);
     if (this.stage === 1 && left <= 2) { this.stage = 2; const B = LANDMARKS.bank; this.spawnGround('brute', B.x, B.z, 10); this.g.hud && this.g.hud.toast('A BRUTE BREAKS OUT', 0xff6b6b, 1); this.g.sfx.play('roar', null, 0.6); }
@@ -253,7 +289,7 @@ export class Missions {
   }
   fail(why = '') { const g = this.g; if (g.net && g.net.status === 'connected' && g.net.peers.size && this.state !== 'guest') g.net.sendMissionEnd({ ok: false }); this.stop(); g.hud && g.hud.toast('ACTIVITY FAILED' + (why ? ': ' + why : ''), 0xff6b6b, 3); }
   complete(boss = false) {
-    const g = this.g, m = this.active; if (!m) return; this.clearBeacons(); this.state = 'complete';
+    const g = this.g, m = this.active; if (!m) return; this.clearBeacons(); this.state = 'complete'; this.markDone(m.id);
     this.payout(m, boss); g.comic && g.comic.card(boss ? 'BOSS DEFEATED!' : 'MISSION COMPLETE!', m.name, boss ? 0xff7a1a : 0x7dffa0); g.net && g.net.sendMissionEnd({ ok: true, id: m.id, boss }); g.spirits && g.spirits.onMissionWon(m); // challenge spirits
     setTimeout(() => { if (this.state === 'complete' || this.state === 'ending') this.stop(); }, 5500); // (you stay where you are: the world goes on)
   }

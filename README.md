@@ -63,23 +63,3 @@ Hand movement: ported from [GorillaLocomotion](https://github.com/Another-Axiom/
 ## Using your own 3D model for a hero
 
 `assets/tempestforge.glb` is the model for Tempest Forge. `python3 -I scripts/import-model.py assets/tempestforge.glb tempestforge` turns it into `src/heroes/models/tempestforge.js`, which the game bundles; `src/heroes/modelbody.js` binds it to the skeleton. A hero uses a model when its `look` in `src/data/heroes.js` has `model:<name>`. To add another: put the .glb in `assets/`, add its joint positions to `MODELS` in the script, import it in `modelbody.js`, and add `model:<name>` to that hero's look.
-## How we work together
-
-### Ground rules
-1. Nobody edits `main` directly. It always holds the stable game.
-2. Every task gets its own branch, named like `fix/redline-aim` or `feature/new-map`.
-3. Every change goes through a pull request. Someone other than the author looks it over before it's merged.
-4. Keep changes small, and describe what changed in the pull request.
-
-### Adding an update made with Claude
-1. **Start from the latest.** Before asking Claude for changes, download the current `main` (Code, then Download ZIP) and give Claude those files, so it builds on the newest version.
-2. **Ask for a full package.** When the update is done, ask Claude: "Package the full updated source project as a zip, same folder layout as before, without node_modules."
-3. **Make a branch.** On GitHub, open the branch menu, type a new branch name, and choose Create branch.
-4. **Upload to that branch.** Use Add file, then Upload files. The site accepts up to 100 files at a time, so upload one folder at a time. Or use the Copilot app: give it the folder path and ask it to commit to a new branch without changing file contents.
-5. **Open a pull request.** Title it with what changed, and note anything to test.
-6. **Review and test.** A teammate checks it, and for gameplay changes tests it in a headset, then merges.
-7. **Everyone updates.** After a merge, download the new `main` before starting anything else.
-
-### Avoiding overwrites
-- Never work from an old copy. Always start from the current `main`.
-- If two people changed the same thing, talk before merging.

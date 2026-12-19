@@ -19,6 +19,9 @@ import { KIND_ORDER } from '../enemies/enemy.js';
 
 const _v = new THREE.Vector3(), _lp = new THREE.Vector3(), _rp = new THREE.Vector3(), _lq = new THREE.Quaternion(), _rq = new THREE.Quaternion();
 const r2 = (n) => Math.round(n * 100) / 100;
+const MAX_HIT = 6000, STATUSES = new Set(['slow', 'burn', 'poison', 'mark', 'weak', 'fear', 'lift', 'freeze', 'shock']);
+/** A three-number list from another machine, or null when it is not one (not numbers, or longer than max). */
+function saneVec(v, max) { if (!Array.isArray(v) || v.length !== 3) return null; for (const n of v) if (typeof n !== 'number' || !Number.isFinite(n)) return null; return Math.hypot(v[0], v[1], v[2]) <= max ? v : null; }
 const HOST_ONLY = new Set(['snap', 'kill', 'eshot', 'shock', 'mstate', 'mend']); // only the mission host may send these
 
 /** Finger poses to send: thumb, index and middle curl of each hand, 0..9. */
@@ -28,7 +31,7 @@ export function propsOf(H) { if (H && H.propBits) return H.propBits(); if (!H ||
 export class Net {
   constructor(g) {
     this.g = g; this.status = 'offline'; this.room = ''; this.id = null; this.conn = null; this.error = ''; this.peers = new Map(); this.hostId = null; this.live = null;
-    this.poseT = 0; this.snapT = 0; this.mT = 0; this.bSig = ''; this.relay = new URLSearchParams(location.search).get('net');
+    this.poseT = 0; this.snapT = 0; this.mT = 0; this.fxT = 0; this.fxSent = 0; this.rejected = 0; this.bSig = ''; this.relay = new URLSearchParams(location.search).get('net');
   }
   /** Lowest id of everybody connected: the only player who may deploy missions while in a squad. */
   get leaderId() { let low = this.id; for (const k of this.peers.keys()) if (k < low) low = k; return low; }
@@ -79,6 +82,9 @@ export class Net {
       this.send('pose', { h: [r2(h.x), r2(h.y), r2(h.z), r2(yaw)], l: l.present ? [r2(lp.x), r2(lp.y), r2(lp.z), r2(l.quat.x), r2(l.quat.y), r2(l.quat.z), r2(l.quat.w)] : null,
         r: r.present ? [r2(rp.x), r2(rp.y), r2(rp.z), r2(r.quat.x), r2(r.quat.y), r2(r.quat.z), r2(r.quat.w)] : null, v: [r2(V.x), r2(V.y), r2(V.z)], hid: g.hero && g.hero.hidden ? 1 : 0, hp: Math.round(g.player.hp / Math.max(1, g.player.maxHp) * 100), m: g.mode === 'world' ? 1 : 0, f: fingersOf(g.hero), x: propsOf(g.hero) });
     }
+    // 0.23: the effects my hero made since the last send (fx.js queues them), twenty times a second at most
+    this.fxT -= dt; const Q = g.fx.netOut;
+    if (Q.length && this.fxT <= 0) { this.fxT = 0.05; if (this.peers.size) { this.send('fx', Q.map((e) => e.map((v) => (typeof v === 'number' ? r2(v) : v)))); this.fxSent += Q.length; } Q.length = 0; } else if (Q.length > 40) Q.length = 40;
     if (g.mode === 'world' && g.enemies.auth && M.state !== 'guest') { // I am the mission host
       this.snapT -= dt;
       if (this.snapT <= 0) { this.snapT = 0.1; const out = []; for (const e of g.enemies.list) if (e.alive && !e.local) out.push([e.id, KIND_ORDER.indexOf(e.kind) + (e.elite ? 16 : 0), r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), Math.round(e.hp / e.maxHp * 1000), e.netFlags ? e.netFlags() : 0, e.level, e.netExtra ? e.netExtra() : 0]); this.send('snap', out); }
@@ -97,6 +103,7 @@ export class Net {
       if (t.f && t.f.length === 6) { const c = p.curls; for (let k = 0; k < 2; k++) { const o = k ? c.R : c.L, b = k * 3; o[0] = t.f[b] / 9; o[1] = t.f[b + 1] / 9; o[2] = t.f[b + 2] / 9; o[3] = Math.min(1, o[2] + 0.03); o[4] = Math.min(1, o[2] + 0.06); } }
       av.setFar(p.head.distanceToSquared(g.rig.head) > (av.isFar ? 11 * 11 : 15 * 15)); // beyond about 15 m another player is drawn with half the triangles (back to full inside 11 m)
       const props = av.body.props; if (props.hammer) props.hammer.visible = !((t.x | 0) & 1); if (props.shield) props.shield.visible = !((t.x | 0) & 2); if (props.blaze) props.blaze.visible = !!((t.x | 0) & 4); if (props.limiter) props.limiter.visible = !((t.x | 0) & 4);
+      const big = ((t.x | 0) & 32) ? 1.3 : 1; if (av.body.scale !== big) av.body.setScale(big); // (Gamma Overload: he is bigger for everyone)
       av.pose(p.head, p.yaw, lp, lq, rp, rq, { vel: p.vel, curls: p.curls, dt, fly: p.heroId === 'tempestforge' && Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 6 && !t.g }); // (Aetherion boosts and hovers upright, tilting with his speed)
     }
   }
@@ -123,17 +130,19 @@ export class Net {
       case 'shot': g.projectiles.fire({ kind: 'ally', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: 1.2, hex: d.hex, remote: true }); break;
       case 'eshot': if (g.mode === 'world') g.projectiles.fire({ kind: d.k, pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), dmg: d.d, life: d.l, hex: d.h, aoe: d.a, home: d.home ? g.playerRef : null, homeTurn: d.ht, remote: true }); break;
       case 'shock': if (g.mode === 'world') g.combat.shockwave(new THREE.Vector3(d[0], d[1], d[2]), d[3], d[4]); break;
-      case 'hit': { const e = g.enemies.byId.get(d.id); if (e && g.enemies.auth) e.remoteHit(d.d, d.k, from); break; }
-      case 'stun': { const e = g.enemies.byId.get(d.id); if (e && g.enemies.auth) e.stunFor(d.t); break; }
-      case 'stat': { const e = g.enemies.byId.get(d.id); if (e && g.enemies.auth) e.applyStatus(String(d.k), +d.d || 0, +d.p || 0); break; }
-      case 'throw': { const e = g.enemies.byId.get(d.id); if (e && g.enemies.auth) e.throwAt(_v.set(d.v[0], d.v[1], d.v[2]), d.d); break; }
+      // (0.23: what a guest reports is checked by the host before it touches an enemy: real numbers only, and no bigger than any hero can do)
+      case 'hit': { const e = g.enemies.byId.get(d.id), dm = +d.d, k = saneVec(d.k, 60); if (!(dm > 0 && dm <= MAX_HIT) || (d.k && !k)) { this.rejected++; break; } if (e && g.enemies.auth) e.remoteHit(dm, k, from); break; }
+      case 'stun': { const e = g.enemies.byId.get(d.id), tt = +d.t; if (!(tt > 0 && tt <= 12)) { this.rejected++; break; } if (e && g.enemies.auth) e.stunFor(tt); break; }
+      case 'stat': { const e = g.enemies.byId.get(d.id), du = +d.d, pw = +d.p || 0; if (!STATUSES.has(String(d.k)) || !(du > 0 && du <= 20) || !(pw >= 0 && pw <= 400)) { this.rejected++; break; } if (e && g.enemies.auth) e.applyStatus(String(d.k), du, pw); break; }
+      case 'throw': { const e = g.enemies.byId.get(d.id), v = saneVec(d.v, 80), dm = +d.d; if (!v || !(dm >= 0 && dm <= MAX_HIT)) { this.rejected++; break; } if (e && g.enemies.auth) e.throwAt(_v.set(v[0], v[1], v[2]), dm); break; }
+      case 'fx': if (g.mode === 'world') g.fx.replay(d, g.rig.head); break;
       case 'pvp': g.arena && g.arena.onNet(from, d); break;
       case 'pvphit': g.arena && g.arena.onHit(from, d); break;
       case 'snap': if (g.mode === 'world' && !g.enemies.auth) this.applySnap(d); break;
       case 'kill': { const e = g.enemies.byId.get(d.id); if (e && e.alive) e.die({ remote: true }); if (g.mode === 'world') g.rewardKill(d.kind, d.lv, new THREE.Vector3(d.p[0], d.p[1], d.p[2]), !!d.el); break; }
       case 'mstart': if (g.mode === 'world') { this.hostId = from; g.startMission(d.id, true); } break;
       case 'mstate': this.live = { id: d.id, host: from, t: performance.now() }; if (g.mode === 'world' && g.missions.state === 'guest') this.applyMState(d); else if (g.mode === 'world') g.hub.con.invalidate(); break;
-      case 'mend': if (g.mode === 'world' && g.missions.state === 'guest') g.finishMissionAsGuest(d); this.live = null; this.hostId = null; break;
+      case 'mend': if (g.mode === 'world' && g.missions.state === 'guest') { if (d && d.ok && d.id) g.missions.markDone(String(d.id)); g.finishMissionAsGuest(d); } this.live = null; this.hostId = null; break;
     }
   }
   /** Join the mission the host is already playing (shown as a button in the HQ console). */

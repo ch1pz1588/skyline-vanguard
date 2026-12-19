@@ -49,12 +49,12 @@ export const HEROES = {
   },
   aetherion: {
     id: 'aetherion', name: 'Aetherion', title: 'The Sky Engine', bespoke: true, noButtons: true, hud: 'visor', role: 'Flier / Ranged', align: 'hero', // (his whole kit is on the grips and triggers)
-    look: 'aether sh:lasers emb:hexcore glove:disc gsuit:1 pat:4 lines bulk:1.15 hands:1.4', colors: { suit: 0xc41e2a, trim: 0xd9dfe8, glow: 0x38b6ff },
+    look: 'aether model:aetherion emb:none glove:disc gsuit:1 glovec:5a0d12 bulk:1.3 hands:1.25', colors: { suit: 0xc41e2a, trim: 0xd9dfe8, glow: 0x38b6ff }, // 0.25: his body is the player's own model (assets/aetherion.glb): a red and silver armoured bust with blue lights. Before: 'aether sh:lasers emb:hexcore glove:disc gsuit:1 pat:4 lines bulk:1.15 hands:1.4'
     blurb: 'A legless armoured flier with an energy cannon in each hand. Boost into the sky, hover on palm thrusters and finish with a storm of homing missiles.',
     stats: { hp: 120, energy: 140, dmg: 1 }, spirit: { rarity: 'epic', source: 'secret', hint: 'Hidden on the roof of the tallest tower in Luma Heights, to the east', note: 4 },
     controls: ['Repulsor Blasts: trigger (either hand) fires that hand\'s palm cannon (hold to keep firing). Each hand has its own crosshair, which only you see', 'In the air every shot is three bolts instead of one', 'Repulsor Blasts fire 30% faster and hit 15% harder in the air', 'Grip, then Trigger on one hand: Repulsor Flight (charges, then launches you up). Do it again in the air and the boost throws you forward, the way you are looking', 'Landing after a flight sends out a small energy shockwave', 'Hold Grip in the air after a boost: Hover (uses the energy bar; it refills on the ground or after a pause)',
       'Missile Barrage (ultimate): put your hands close together, hold both grips and both triggers; the big crosshair charges, and when it turns red, thrust both hands forward', 'Passive: energy refills fast on the ground'],
-    palettes: [pal('Crimson', 0xc41e2a, 0xd9dfe8, 0x38b6ff, 0), pal('Gunmetal', 0x3a4250, 0x5ad0ff, 0x38b6ff, 400), pal('Ivory Flare', 0xe8e4d8, 0xff8a1f, 0x38b6ff, 700), pal('Cobalt', 0x2350c0, 0xe8eef7, 0x38b6ff, 1100)],
+    palettes: [pal('Crimson', 0xc41e2a, 0xd9dfe8, 0x38b6ff, 0)], // (0.25: one palette, as with the other heroes whose body is a painted model; the three recolours could not repaint it)
     skills: [
       { id: 'dmg', name: 'Overcharged Cannons', desc: '+12% cannon damage per rank.', max: 4, cost: 1, req: [], mods: { bolt: 0.12 }, x: 0, y: 0 },
       { id: 'rate', name: 'Rapid Cycle', desc: '+10% fire rate per rank.', max: 3, cost: 1, req: ['dmg'], mods: { rate: 0.1 }, x: 1, y: 0 },
@@ -119,12 +119,12 @@ export const HEROES = {
     blurb: 'A silver-blue and red guardian with a kite shield on his right arm. Hold the line, throw the shield through a crowd, vault off it over anything, and call down a lightning hammer when it counts.',
     stats: { hp: 150, energy: 110, dmg: 1 }, spirit: { rarity: 'rare', source: 'challenge', hint: 'Challenge: win the Bank Heist mission', note: 1 },
     move: { kit: 'none', loco: { jumpMul: 1.3, maxJump: 9 } }, basic: { t: 'shieldthrow', dmg: 34, speed: 34, range: 32, melee: 1.4, el: 'force' },
-    s: [{ n: 'Shield Throw', t: 'ricochet', b: 'A', dmg: 30, bounces: 5, cd: 7, cost: 20 }],
+    s: [{ n: 'Shield Throw', t: 'ricochet', b: 'throw', dmg: 30, bounces: 5, cd: 7, cost: 20 }], // (0.24: b 'throw' is no button: the throw is the arm motion in bastion.js. The A button no longer does anything)
     u: { n: "God's Arsenal", t: 'stand' }, p: { n: 'Unbreakable', t: 'blockcharge' }, // (0.20: the player's names)
     controls: ['Push with your hands to jump; push off with the shield arm to vault higher', 'Shield Bash: right trigger and swing the shield out or forward (light, fast)', 'Shield Block: hold the right grip (big barrier; shots bounce back at double damage)',
       'Shield Rush: right grip + right trigger, then thrust the shield forward', "God's Arsenal (ultimate): hold both grips and both triggers until the big crosshair turns red, then push both arms outward: a burst, then 14 s with a lightning hammer in your left hand",
       'In the Arsenal: Thunder Wave = left trigger + swing the hammer; Storm Breaker = left trigger + slam it on the ground; Divine Protection = half damage, and every shot the shield catches goes back as a lightning bolt',
-      'Left trigger + grip: punch', 'A: Shield Throw (the shield bounces through up to 5 enemies and comes back)', 'Passive Unbreakable: blocking builds defensive energy; full = your next strike hits double'],
+      'Left trigger + grip: punch', 'Shield Throw: hold the right grip, pull your arm back, swing it forward and let go of the grip. The shield flies the way you threw it, bounces through up to 5 enemies and comes back', 'Passive Unbreakable: blocking builds defensive energy; full = your next strike hits double'],
     palettes: [pal('Zero Guard', 0xa4b8e2, 0xc9412f, 0xf4f7ff, 0), pal('Midnight Watch', 0x1e2230, 0x8a93a6, 0x7fc4ff, 400), pal('Sunguard', 0xe8e2cf, 0xc8963e, 0xfff0b0, 700), pal('Crimson Oath', 0x5a1620, 0x2a2a32, 0xff8a6b, 1100)],
     skills: [
       { id: 'pow', name: 'Heavy Shield', desc: '+8% damage with everything per rank.', max: 3, cost: 1, req: [], mods: { dmg: 0.08 }, x: 0, y: 0 },

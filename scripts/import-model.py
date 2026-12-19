@@ -32,6 +32,13 @@ MODELS = {
                     glow=(0xff, 0x4a, 0x1c), glow_hue=(-20, 12), glow_val=(0.14, 0.3), face=dict(x=0.105, y0=0.575, y1=0.775, half=[(0.575, 0.04), (0.62, 0.075), (0.68, 0.1), (0.775, 0.105)], slope=1.2, slack=0.035, keep=True,
                                                                   visor=[(-0.095, 0.77), (0, 0.716), (0.095, 0.77), (0.095, 0.68), (0.046, 0.632), (0.022, 0.58), (-0.022, 0.58), (-0.046, 0.632), (-0.095, 0.68)]),  # the outline of the face piece, seen from the front, in GAME space
                     cloth=lambda r, g, b: r < -1),
+    # Aetherion (0.25): the player's own red and silver armoured bust. No cloth. Its blue lights (visor band, chest, ears, forearms) are the glow
+    # and become his blue; the face is kept as modelled.
+    'aetherion': dict(scale=1.1, eye_y=0.33, eye_to=0.69, tex=1024, quality=84,
+                      shoulder=(0.27, 0.17, 0.0), elbow=(0.355, -0.085, 0.0), wrist=(0.39, -0.33, 0.02),
+                      waist=-0.3, spine=-0.14, chest=0.02, neck=0.235, head=0.255, head_c=0.37, arm_gate=0.215,
+                      glow=(0x38, 0xb6, 0xff), glow_hue=(170, 255), face=dict(x=0.105, y0=0.575, y1=0.775, half=[(0.575, 0.04), (0.62, 0.075), (0.68, 0.1), (0.775, 0.105)], slope=1.2, slack=0.035, keep=True),
+                      cloth=lambda r, g, b: r < -1),
 }
 
 def main(src, name):
@@ -79,7 +86,8 @@ def main(src, name):
     T1 = T1 * (1 - pm[..., None]) + (np.array([27.0, 44.0, 96.0])[None, None, :] * shadeP[..., None]) * pm[..., None]
     glow_tex = Image.fromarray(np.clip(newc * gw[..., None] + T1 * 0.14, 0, 255).astype(np.uint8))  # what shines by itself: the lines at full strength, and a little of everything (so the model never goes black in shade)
     navy = (b_ > r_ * 1.5) & (b_ > g_ * 1.15) & (val > 0.16) & (val < 0.46) & (gw < 0.05); bronze = (r_ > 140) & (g_ > 90) & (g_ < r_ * 0.85) & (b_ < g_ * 0.6)
-    pal = dict(navy=[int(v) for v in np.median(T0[navy], axis=0)], bronze=[int(v) for v in np.median(T0[bronze], axis=0)], glow=list(C.get('glow', (73, 192, 255))), glowShare=round(float((gw > 0.5).mean()), 4))
+    med = lambda m, d: [int(v) for v in np.median(T0[m], axis=0)] if m.any() else list(d)  # (a model with no navy or bronze in it, such as Aetherion's red and silver one, gets the defaults)
+    pal = dict(navy=med(navy, (27, 44, 96)), bronze=med(bronze, (150, 110, 50)), glow=list(C.get('glow', (73, 192, 255))), glowShare=round(float((gw > 0.5).mean()), 4))
     tex = Image.fromarray(np.clip(T1, 0, 255).astype(np.uint8))
     T = np.asarray(tex).astype(np.float64); tx = np.clip((UV[:, 0] % 1) * tex.size[0], 0, tex.size[0] - 1).astype(int); ty = np.clip((UV[:, 1] % 1) * tex.size[1], 0, tex.size[1] - 1).astype(int); c = T[ty, tx]
     cloth = C['cloth'](c[:, 0], c[:, 1], c[:, 2]).astype(np.float64)
