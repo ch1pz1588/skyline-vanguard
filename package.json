@@ -1,0 +1,21 @@
+{
+  "name": "skyline-vanguard",
+  "version": "0.22.0",
+  "private": true,
+  "type": "module",
+  "description": "Skyline Vanguard - a WebXR superhero game for Meta Quest Browser. Built entirely in the cloud, no PC needed.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:xr": "node tests/xr/run.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "trystero": "0.27.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "iwer": "2.9.2",
+    "ws": "8.23.2"
+  }
+}
