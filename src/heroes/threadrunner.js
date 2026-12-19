@@ -51,6 +51,7 @@ export class Threadrunner extends Hero {
   }
   enter() {
     super.enter(); const tx = crosshairTexture(); if (!tx) return;
+    if (this.ui) { for (const sp of this.ui) { sp.parent && sp.parent.remove(sp); sp.material.dispose(); } this.ui = null; } // (0.23: enter() runs again on every respawn; the old crosshairs were left behind)
     this.ui = [0, 1].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, fog: false })); sp.renderOrder = 40; sp.visible = false; this.g.scene.add(sp); return sp; });
   }
   /** Where hand i's crosshair is: the enemy it points at (or just beside), else the first wall along its ray, else far ahead. */

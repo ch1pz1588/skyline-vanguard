@@ -8,8 +8,10 @@
 import * as THREE from 'three';
 import tempestforge from './models/tempestforge.js';
 import redline from './models/redline.js';
+import aetherion from './models/aetherion.js';
 
-const SOURCES = { tempestforge, redline };
+const SOURCES = { tempestforge, redline, aetherion };
+const OWN_FACE = new Set(['aetherion']); // models whose face is used exactly as modelled: nothing is painted over it (0.25)
 const cache = new Map();
 const bytes = (b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -176,6 +178,7 @@ export function modelVisor(name, env) {
 }
 /** The visor patch as a mesh bound to the head bone (ids.head). Shared geometry and material; null if the model has no face patch. */
 export function modelFace(name, ids, env) {
+  if (OWN_FACE.has(name)) return null;
   const u = unpacked(name), F = u.S.face; if (!F || typeof document === 'undefined') return null;
   if (!u.faceGeo) { const pos = new Float32Array(bytes(F.pos).buffer), n8 = new Int8Array(bytes(F.nrm).buffer), uv16 = new Uint16Array(bytes(F.uv).buffer), idx = new Uint16Array(bytes(F.idx).buffer), n = F.verts;
     const nrm = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);

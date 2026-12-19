@@ -90,7 +90,8 @@ export class Redline extends Hero {
         else if (this.denyT <= 0 && !this.near[i]) { this.denyT = 1.5; g.sfx.play('deny', null, 0.3); g.hud && g.hud.toast('ULTIMATE NOT CHARGED', 0xff6b6b, 0.9); } break; }
     }
     // ---- bursts and the beam: a hand beside the ear
-    if (!this.unleashed && this.grab < 0) for (let i = 0; i < 2; i++) { const h = inp.hands[i]; if (!this.near[i]) continue; aiming = true;
+    if (this.ultLatch && !inp.hands[0].triggerHeld && !inp.hands[1].triggerHeld && !inp.hands[0].gripHeld && !inp.hands[1].gripHeld) this.ultLatch = false;
+    if (!this.unleashed && this.grab < 0 && !this.ultLatch) for (let i = 0; i < 2; i++) { const h = inp.hands[i]; if (!this.near[i]) continue; aiming = true;
       if (h.triggerHeld && h.gripHeld) { if (wantBeam < 0) wantBeam = i; } else if (h.triggerDown && !h.gripHeld && this.burstT <= 0 && !this.beaming) this.fireBurst(i); }
     if (this.locked && P.energy >= C.beamMin) this.locked = false; if (wantBeam < 0) this.needRelease = false; // (after it runs dry you must let go and squeeze again: it does not sputter back on by itself)
     const was = this.beaming; this.beaming = wantBeam >= 0 && !this.locked && !this.needRelease && P.energy > 0.5 && !P.dead; this.beamHand = this.beaming ? wantBeam : -1;
@@ -100,7 +101,9 @@ export class Redline extends Hero {
       if (P.energy <= 0.5) { this.locked = true; this.needRelease = true; this.beaming = false; g.hud && g.hud.toast('HEAT METER EMPTY', 0xff6b6b, 1.2); g.sfx.play('deny', null, 0.4); } }
     if (!this.beaming) { this.idleT += dt; if (was && !this.unleashed) this.stopBeam(); }
     // ---- Unleashed: the big beam, for as long as it lasts
-    if (this.unleashed) { this.unleashT -= dt; this.runBeam(dt, C.ultRange, C.ultWidth, C.ultDps, 1, this.limHand); P.invuln = Math.max(P.invuln, 0.2); if (this.unleashT <= 0) this.endUnleash(false); }
+    // 0.24: bring the hand that holds the visor back to your face and it goes back on: the Overload stops at once
+    if (this.unleashed && this.limHand >= 0) { if (!this.atFace[this.limHand]) this.offFace = true; else if (this.offFace && this.unleashAge > 0.5) { this.cancels = (this.cancels || 0) + 1; g.hud && g.hud.toast('VISOR ON', glow, 0.9); this.endUnleash(false); } }
+    if (this.unleashed) { this.unleashAge += dt; this.unleashT -= dt; this.runBeam(dt, C.ultRange, C.ultWidth, C.ultDps, 1, this.limHand); P.invuln = Math.max(P.invuln, 0.2); if (this.unleashT <= 0) this.endUnleash(false); }
     this.airT = P.grounded || P.planted ? 0 : (this.airT || 0) + dt; this.jetting = (this.beaming || this.unleashed) && this.airT > 0.12; // (properly off the ground, not a one-frame hop)
     // ---- the mark where you are looking, the plate's glow, the hum
     const firing = this.beaming || this.unleashed; this.heat += ((firing ? 1 : aiming ? 0.35 : 0) - this.heat) * Math.min(1, dt * (firing ? 14 : 5));
@@ -137,7 +140,7 @@ export class Redline extends Hero {
     // (the beam goes on through enemies to the wall behind them: everything in its path burns)
     const wh = g.collision.raycast(h.x, h.y, h.z, d.x, d.y, d.z, range), len = wh ? wh.t : range, end = _e.copy(h).addScaledVector(d, len);
     if (big) { // Unleashed is ONE laser, and you are inside it: it fills your whole view (white-hot in the middle, red-orange to the edges). No separate beams. It is drawn wide enough (70 degrees to its edge) that its corners never come into view as it turns
-      this.stopBeam(); const w = this.wash; if (w) { const t = (this.washT = (this.washT || 0) + dt), k = 7 * (1 + 0.05 * Math.sin(t * 31) + 0.03 * Math.sin(t * 53)); w.visible = true; w.position.copy(h).addScaledVector(d, 1.3); w.quaternion.copy(g.rig.headQ); w.rotateZ(t * 1.7); w.scale.set(k, k, 1); w.material.opacity = 0.82 + 0.12 * Math.sin(t * 40); }
+      this.stopBeam(); this.netT = (this.netT || 0) - dt; if (this.netT <= 0) { this.netT = 0.1; fx.netBeam(h, end, C.ultWidth * 0.5, glow); fx.netBeam(h, end, C.ultWidth * 0.2, HOT); } const w = this.wash; if (w) { const t = (this.washT = (this.washT || 0) + dt), k = 7 * (1 + 0.05 * Math.sin(t * 31) + 0.03 * Math.sin(t * 53)); w.visible = true; w.position.copy(h).addScaledVector(d, 1.3); w.quaternion.copy(g.rig.headQ); w.rotateZ(t * 1.7); w.scale.set(k, k, 1); w.material.opacity = 0.82 + 0.12 * Math.sin(t * 40); }
     } else {
     if (!this.beam) { this.beam = fx.beam(); this.core = fx.beam(); }
     // (the ordinary beam is drawn from just under your eyes, so you look along it)
@@ -160,14 +163,15 @@ export class Redline extends Hero {
   washHalfAngle() { const w = this.wash; return w && w.visible ? Math.atan2(w.scale.x / 2, 1.3) * 180 / Math.PI : 0; }
   /** The plate comes off in hand i: the ultimate starts. */
   unleash(i) {
-    const g = this.g, P = g.player, rig = g.rig, glow = this.pal.glow; this.grab = -1; this.stopBeam(); this.beaming = false; P.ult = 0; this.unleashT = C.ultTime + this.mod('unleash'); this.limHand = i; this.unleashes++; this.tickT = 0; Save.bump && Save.bump('ults');
+    const g = this.g, P = g.player, rig = g.rig, glow = this.pal.glow; this.grab = -1; this.stopBeam(); this.beaming = false; P.ult = 0; this.unleashT = C.ultTime + this.mod('unleash'); this.limHand = i; this.offFace = false; this.unleashAge = 0; this.unleashes++; this.tickT = 0; Save.bump && Save.bump('ults');
     const s = i === 0 ? -1 : 1; this.hands[i].mesh.add(this.heldLim); this.heldLim.position.set(-s * 0.045, 0.02, 0.0); this.heldLim.rotation.set(0, s * Math.PI / 2, 0); this.heldLim.visible = true;
     _a.copy(rig.head).addScaledVector(rig.headDir, 0.4); g.fx.flash(_a, 0xffffff, 3.5, 0.16); g.fx.flash(_a, glow, 6, 0.3); g.fx.ring(_a, rig.headDir, glow, 5, 0.45); g.fx.ring(_a, rig.headDir, HOT, 2.5, 0.3); g.fx.burst(_a, glow, 26, 9, 0.09, 0.6);
     g.sfx.play('clank', rig.head, 0.9, 0.8); g.sfx.play('ult', null, 0.9); g.sfx.play('roar', rig.head, 0.7, 1.3); g.sfx.play('explosion', rig.head, 0.6, 0.7); g.slowmo(0.25, 0.12); g.input.pulse(0, 1, 260); g.input.pulse(1, 1, 260); g.hud && g.hud.toast('OPTIC OVERLOAD', glow, 1.6); if (this.expo) this.expo.clear();
   }
   /** The beam burns out (or you change form): the plate goes back on. */
   endUnleash(quiet) {
-    if (this.wash) this.wash.visible = false; const was = this.unleashT > 0 || this.heldLim.visible; this.unleashT = 0; this.grab = -1; this.heldLim.visible = false; this.heldLim.parent && this.heldLim.parent.remove(this.heldLim); const i = this.limHand; this.limHand = -1; this.stopBeam(); if (!was || quiet) return;
+    if (this.wash) this.wash.visible = false; const was = this.unleashT > 0 || this.heldLim.visible; if (was) { this.needRelease = true; this.ultLatch = true; } // (0.24: buttons still held when it ends must be let go before the Blast or the Barrage can fire)
+    this.unleashT = 0; this.grab = -1; this.heldLim.visible = false; this.heldLim.parent && this.heldLim.parent.remove(this.heldLim); const i = this.limHand; this.limHand = -1; this.stopBeam(); if (!was || quiet) return;
     const g = this.g; g.sfx.play('clank', g.rig.head, 0.8, 1.1); g.sfx.play('socket', g.rig.head, 0.5, 1.2); _a.copy(g.rig.head).addScaledVector(g.rig.headDir, 0.3); g.fx.ring(_a, g.rig.headDir, this.pal.glow, 0.6, 0.2); if (i >= 0) g.input.pulse(i, 0.8, 90); this.restored = (this.restored || 0) + 1;
   }
   ultEnd() {}

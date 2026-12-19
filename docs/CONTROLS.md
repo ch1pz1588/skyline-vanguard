@@ -82,6 +82,12 @@ Hand tracking (no controllers) also works: pinch = trigger, fist = grip, thumb +
 
 ## The six heroes
 
+### 0.24: three control changes
+
+* **Bastion Zero, Shield Throw:** no longer the A button. Hold the right grip, pull your arm back, swing it forward and let go of the grip. It flies the way your hand was moving; a harder swing is a faster throw. Holding the grip without throwing is still Shield Block.
+* **Redline, Optic Overload:** bring the hand holding the visor back to your face to put it on and stop the laser early.
+* **Everyone:** hand pushes, hand launches and stick walking are 8% faster.
+
 ### 0.20: the movesets from your master update (new names, and what is new on each)
 
 Nothing you already knew how to do has moved. These are added, and some moves have your new names.

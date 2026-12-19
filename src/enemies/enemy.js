@@ -125,6 +125,33 @@ export class Enemy {
   /** Ground under a walker's feet. If its feet have sunk below the surface (a slope, a shove, a low spawn) it finds the surface above
    *  them instead, so it climbs back out rather than dropping out of the world. -1e9 when there is no ground at all. */
   groundUnder(step) { const col = this.g.collision, feet = this.pos.y - this.feetOff; let gy = col.groundHeight(this.pos.x, this.pos.z, feet + step, 0); if (gy < -1e8) gy = col.groundHeight(this.pos.x, this.pos.z, feet + 3, 0); return gy; }
+  /** 0.24: is the straight step from here to (x, z) clear of walls at body height (with the body's own width ahead of it)? */
+  wallFree(x, z) { const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); if (d < 1e-6) return true; const r = this.radius * 0.85, y = this.pos.y + 0.15; return this.g.collision.clear(this.pos.x, y, this.pos.z, x + dx / d * r, y, z + dz / d * r); }
+  /**
+   * 0.24: one step on foot at this.vel. Buildings are as solid for walkers as they are for you. A blocked step slides along the wall, and the
+   * walker then keeps going along that wall (the side it was leaning to, the same side each time) for a moment, which takes it round the
+   * corner of the building: it follows the wall until the way it wants to go is open again. If the wall-following way is shut as well
+   * (an inside corner) it turns round and follows the wall the other way. A single refused step starts nothing, so a shove still moves it.
+   */
+  walkStep(dt) {
+    const v = this.vel, sp = Math.hypot(v.x, v.z); if (sp < 1e-4) return;
+    const px = this.pos.x, pz = this.pos.z, nx = px + v.x * dt, nz = pz + v.z * dt, ok = (x, z) => this.stepTo(x, z) >= 0 && this.wallFree(x, z);
+    if (ok(nx, nz)) { this.pos.x = nx; this.pos.z = nz; this.stuckT = 0; this.detT = 0; return; } // the way it wants to go (or is knocked) is open: any detour is over
+    this.blockedN = (this.blockedN || 0) + 1; this.stuckT = (this.stuckT || 0) + dt; if (!this.detSide) this.detSide = Math.random() < 0.5 ? -1 : 1;
+    if (this.detT > 0) { // following the wall round the building
+      const s = Math.max(sp, this.cfg.speed * 0.7), dx = px + this.detX * s * dt, dz = pz + this.detZ * s * dt;
+      if (ok(dx, dz)) { this.pos.x = dx; this.pos.z = dz; return; }
+      this.detSide = -this.detSide; this.detX = -this.detX; this.detZ = -this.detZ; return; // that way is shut too (an inside corner): back the other way
+    }
+    const okX = Math.abs(v.x) > 0.05 && ok(nx, pz), okZ = Math.abs(v.z) > 0.05 && ok(px, nz);
+    if (okX && (!okZ || Math.abs(v.x) >= Math.abs(v.z))) this.pos.x = nx; else if (okZ) this.pos.z = nz;
+    if (this.stuckT < 0.15) return; // (one refused step is not a wall to walk round: a shove into a kerb, say)
+    const bx = !ok(px + Math.sign(v.x || 1) * 0.3, pz), bz = !ok(px, pz + Math.sign(v.z || 1) * 0.3);
+    if (bx && !bz) { this.detX = 0; this.detZ = Math.abs(v.z) > sp * 0.35 ? Math.sign(v.z) : this.detSide; }
+    else if (bz && !bx) { this.detZ = 0; this.detX = Math.abs(v.x) > sp * 0.35 ? Math.sign(v.x) : this.detSide; }
+    else if (Math.abs(v.x) >= Math.abs(v.z)) { this.detX = -Math.sign(v.x || 1); this.detZ = 0; } else { this.detZ = -Math.sign(v.z || 1); this.detX = 0; }
+    this.detT = 1;
+  }
   lineOfSight(tp) { return this.g.collision.clear(this.pos.x, this.pos.y + 0.3, this.pos.z, tp.x, tp.y, tp.z); }
   faceYaw(dx, dz, k, dt) { const want = Math.atan2(-dx, -dz); let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * (1 - Math.exp(-k * dt)); }
   /** Move a point-mass through the world with wall sliding. Returns collision mask. */
@@ -251,8 +278,7 @@ export class Thug extends Enemy {
     }
     // move on foot, never walking off ledges
     const k = 1 - Math.exp(-8 * dt); this.vel.x += (wantX - this.vel.x) * k; this.vel.z += (wantZ - this.vel.z) * k;
-    const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt; const gy = this.stepTo(nx, nz);
-    if (gy < 0) { this.vel.x = this.vel.z = 0; } else { this.pos.x = nx; this.pos.z = nz; }
+    this.walkStep(dt); // (0.24: on foot, never off a ledge, never through a wall, and round the building when one is in the way)
     const gy2 = this.groundUnder(0.5); if (gy2 > -1e8) this.pos.y = damp(this.pos.y, gy2 + this.feetOff, 18, dt);
   }
   stunned(dt) { this.vel.multiplyScalar(Math.max(0, 1 - 5 * dt)); const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt; if (this.stepTo(nx, nz) >= 0) { this.pos.x = nx; this.pos.z = nz; } }
@@ -280,7 +306,7 @@ export class Brute extends Enemy {
       this.faceYaw(_v.x, _v.z, 6, dt);
       if (this.state === 'chase') {
         if (d > 3.8 || dy > 6) { wantX = _v.x * C.speed; wantZ = _v.z * C.speed; }
-        this.slamCool -= dt; if (d < 4.6 && dy < 4 && this.slamCool <= 0) { this.state = 'slam'; this.slamT = 0.9; this.g.sfx.play('roar', this.pos, 0.7); }
+        this.slamCool -= dt; if (d < 4.6 && dy < 4 && this.slamCool <= 0 && this.lineOfSight(tg.pos)) { this.state = 'slam'; this.slamT = 0.9; this.g.sfx.play('roar', this.pos, 0.7); }
         // can't reach a flying player: lob rocks
         this.rockT -= dt; if (this.rockT <= 0 && d > 6 && d < 50 && this.lineOfSight(tg.pos) && !tg.hidden) { this.rockT = rand(2.6, 4); const o = _w.set(this.pos.x, this.pos.y + 1.5, this.pos.z); const dir = this.aimAt(tg, o, 24, 0.9).clone(); this.shoot('rock', o.clone(), dir, 24, C.damage * 0.8 * this.dmgMul, { hex: 0xb0a090, life: 4 }); this.g.sfx.play('whoosh', this.pos, 0.6, 0.6); }
       } else if (this.state === 'slam') {
@@ -289,8 +315,7 @@ export class Brute extends Enemy {
       }
     }
     const k = 1 - Math.exp(-6 * dt); this.vel.x += (wantX - this.vel.x) * k; this.vel.z += (wantZ - this.vel.z) * k;
-    const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt; const gy = this.stepTo(nx, nz);
-    if (gy < 0) { this.vel.x = this.vel.z = 0; } else { this.pos.x = nx; this.pos.z = nz; }
+    this.walkStep(dt); // (0.24: on foot, never off a ledge, never through a wall, and round the building when one is in the way)
     const gy2 = this.groundUnder(0.6); if (gy2 > -1e8) this.pos.y = damp(this.pos.y, gy2 + this.feetOff, 14, dt);
   }
   stunned(dt) { this.vel.multiplyScalar(Math.max(0, 1 - 6 * dt)); }

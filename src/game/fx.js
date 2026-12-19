@@ -51,6 +51,7 @@ function rgb(hex) { _c.setHex(hex); return _c; }
 export class Beam {
   constructor(fx) { this.fx = fx; this.mesh = new THREE.Mesh(BEAM_GEO, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.mesh.visible = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 18; this.busy = false; this.life = 0; this.fade = 0; }
   set(a, b, radius = 0.02, hex = 0xffffff, alpha = 1) {
+    const F = this.fx; if (F.scope > 0 && F.clock - (this.netT || -9) > 0.09) { this.netT = F.clock; F.net(['m', a.x, a.y, a.z, b.x, b.y, b.z, radius, hex]); } // (a beam you keep up, such as a web line or an optic beam: your squad gets it ten times a second)
     _d.subVectors(b, a); const len = _d.length(); if (len < 1e-4) { this.mesh.visible = false; return this; }
     this.mesh.visible = true; this.mesh.position.copy(a); this.mesh.quaternion.setFromUnitVectors(Y, _d.multiplyScalar(1 / len)); this.mesh.scale.set(radius, len, radius);
     this.mesh.material.color.setHex(hex); this.mesh.material.opacity = alpha; return this;
@@ -132,6 +133,7 @@ export class Bolt {
   }
 }
 
+const _ra = new THREE.Vector3(), _rb = new THREE.Vector3();
 export class Fx {
   constructor(scene) {
     this.scene = scene; this.group = new THREE.Group(); this.group.name = 'fx'; scene.add(this.group);
@@ -149,17 +151,43 @@ export class Fx {
     // floating numbers
     this.numCache = new Map(); this.nums = []; for (let i = 0; i < 20; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, fog: false })); s.visible = false; s.renderOrder = 30; this.group.add(s); this.nums.push({ s, t: 0, on: false, v: new THREE.Vector3() }); }
     this.shake = 0;
+    // 0.23, multiplayer: the rings, flashes, bursts, beams and bolts YOUR hero makes (while scope > 0: game.js sets it round the hero's update)
+    // are also queued here; net.js sends the queue to your squad, whose games draw them with replay(). Nobody else's effects are queued.
+    this.scope = 0; this.netOut = []; this.clock = 0; this.replaying = false; this.replayed = 0;
+  }
+  net(ev) { if (this.scope > 0 && !this.replaying && this.netOut.length < 48) this.netOut.push(ev); }
+  /** Queue a beam for your squad only (for something you see another way yourself, such as Redline's view-filling Overload). */
+  netBeam(a, b, radius, hex) { this.net(['m', a.x, a.y, a.z, b.x, b.y, b.z, radius, hex]); }
+  /** Draw a list of effects another player's game sent. Everything in it is checked and clamped: it comes from someone else's machine. */
+  replay(list, head) {
+    if (!Array.isArray(list)) return; this.replaying = true;
+    try { for (const e of list.slice(0, 64)) {
+      if (!Array.isArray(e) || e.length < 5 || e.length > 13) continue; let ok = true; for (let i = 1; i < e.length; i++) if (typeof e[i] !== 'number' || !Number.isFinite(e[i])) ok = false; if (!ok) continue;
+      const p = _ra.set(e[1], e[2], e[3]); if (Math.abs(p.x) > 3000 || Math.abs(p.y) > 3000 || Math.abs(p.z) > 3000 || (head && p.distanceToSquared(head) > 220 * 220)) continue; const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      switch (e[0]) {
+        case 'r': { const n = _rb.set(e[4], e[5], e[6]); if (n.lengthSq() < 1e-6) n.set(0, 1, 0); this.ring(p, n.normalize(), e[7] & 0xffffff, cl(e[8], 0.1, 60), cl(e[9], 0.05, 2)); break; }
+        case 'f': this.flash(p, e[4] & 0xffffff, cl(e[5], 0.1, 8), cl(e[6], 0.02, 1)); break;
+        case 'b': this.burst(p, e[4] & 0xffffff, cl(e[5] | 0, 1, 60), cl(e[6], 0, 30), cl(e[7], 0.01, 0.4), cl(e[8], 0.05, 2)); break;
+        case 'l': this.flashBeam(p, _rb.set(e[4], e[5], e[6]), cl(e[7], 0.002, 2), e[8] & 0xffffff, cl(e[9], 0.02, 1.5)); break;
+        case 'm': this.flashBeam(p, _rb.set(e[4], e[5], e[6]), cl(e[7], 0.002, 2), e[8] & 0xffffff, 0.16); break;
+        case 'z': this.bolt(p, _rb.set(e[4], e[5], e[6]), { r: cl(e[7], 0.004, 0.2), hex: e[8] & 0xffffff, jag: cl(e[9], 0, 1), seg: cl(e[10] | 0, 2, 14), branches: cl(e[11] | 0, 0, 2), life: cl(e[12], 0.03, 1) }); break;
+        default: continue;
+      }
+      this.replayed++;
+    } } finally { this.replaying = false; }
   }
   // ---- particles ----
   sparkAt(x, y, z, vx, vy, vz, hex, size = 0.06, life = 0.5, grav = 6, drag = 1.5) { const c = rgb(hex); this.spark.add(x, y, z, vx, vy, vz, c.r, c.g, c.b, 1, size, life, grav, drag, 0); }
   puff(x, y, z, vx, vy, vz, hex, size = 0.6, life = 1.2, grow = 2.2, a = 0.55) { const c = rgb(hex); this.smoke.add(x, y, z, vx, vy, vz, c.r, c.g, c.b, a, size, life, -0.4, 1.4, grow); }
   burst(p, hex, n = 14, speed = 5, size = 0.07, life = 0.5) {
+    this.net(['b', p.x, p.y, p.z, hex, n, speed, size, life]);
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, u = Math.random() * 2 - 1, s = Math.sqrt(1 - u * u), sp = speed * (0.3 + Math.random() * 0.7); this.sparkAt(p.x, p.y, p.z, Math.cos(a) * s * sp, u * sp, Math.sin(a) * s * sp, hex, size * (0.6 + Math.random() * 0.8), life * (0.6 + Math.random() * 0.6)); }
   }
-  flash(p, hex, size = 3, life = 0.18) { const c = rgb(hex); this.spark.add(p.x, p.y, p.z, 0, 0, 0, c.r, c.g, c.b, 0.9, size, life, 0, 0, 0); }
+  flash(p, hex, size = 3, life = 0.18) { if (size >= 0.8) this.net(['f', p.x, p.y, p.z, hex, size, life]); const c = rgb(hex); this.spark.add(p.x, p.y, p.z, 0, 0, 0, c.r, c.g, c.b, 0.9, size, life, 0, 0, 0); }
   trail(p, hex, size = 0.12, life = 0.25) { const c = rgb(hex); this.spark.add(p.x, p.y, p.z, 0, 0, 0, c.r, c.g, c.b, 0.8, size, life, 0, 0, 0); }
   smokeTrail(p, size = 0.4, life = 0.9) { this.puff(p.x, p.y, p.z, (Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4, 0x9a9aa8, size, life, 1.6, 0.4); }
   ring(p, normal, hex, maxR = 4, dur = 0.4) {
+    this.net(['r', p.x, p.y, p.z, normal.x, normal.y, normal.z, hex, maxR, dur]);
     const r = this.rings.find((q) => !q.on) || this.rings[0]; r.on = true; r.t = 0; r.dur = dur; r.r = maxR; r.m.visible = true; r.m.position.copy(p);
     r.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal); r.m.material.color.setHex(hex); r.m.scale.setScalar(0.1);
   }
@@ -203,12 +231,13 @@ export class Fx {
   // ---- beams ----
   beam() { const b = this.beams.find((q) => !q.busy); if (!b) return this.beams[0]; b.busy = true; b.life = 0; b.fade = 0; return b; }
   /** A beam that fades out on its own (laser shots, lightning flashes). */
-  flashBeam(a, b, radius, hex, life = 0.12) { const m = this.beam(); m.set(a, b, radius, hex, 1); m.life = life; m.fade = life; return m; }
+  flashBeam(a, b, radius, hex, life = 0.12) { this.net(['l', a.x, a.y, a.z, b.x, b.y, b.z, radius, hex, life]); const m = this.beam(), sc = this.scope; this.scope = 0; m.set(a, b, radius, hex, 1); this.scope = sc; m.life = life; m.fade = life; return m; }
   /**
    * A lightning bolt from a to b (or along a list of points when b is null) that fades out after o.life seconds.
    * o: { r: core radius, hex, jag: sideways jitter (fraction of length), seg: segments, branches: 0-2, life, alpha }.
    */
   bolt(a, b, o = {}, tag = null) {
+    if (b) this.net(['z', a.x, a.y, a.z, b.x, b.y, b.z, o.r ?? 0.02, o.hex ?? 0xa8dcff, o.jag ?? 0.12, o.seg ?? 8, o.branches ?? 0, o.life ?? 0.2]);
     let h = this.bolts.find((q) => !q.busy);
     if (!h) { for (const q of this.bolts) if (q.timed && (!h || q.life < h.life)) h = q; } // all busy: reuse the one closest to fading out
     if (!h) return NO_BOLT; h.start(o, tag); if (b) h.set(a, b); else h.path(a); return h;
@@ -227,13 +256,13 @@ export class Fx {
     if (!tex) {
       const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
       g.font = '800 72px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(text, 128, 50);
-      g.fillStyle = '#' + hex.toString(16).padStart(6, '0'); g.fillText(text, 128, 50); tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; if (this.numCache.size > 140) this.numCache.clear(); this.numCache.set(key, tex);
+      g.fillStyle = '#' + hex.toString(16).padStart(6, '0'); g.fillText(text, 128, 50); tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; if (this.numCache.size > 140) { for (const old of this.numCache.values()) old.dispose(); this.numCache.clear(); } this.numCache.set(key, tex); // (0.23: the old pictures are released too; before, emptying the list left them in graphics memory for good)
     }
     const n = this.nums.find((q) => !q.on) || this.nums[0]; n.on = true; n.t = 0; n.s.visible = true; n.s.material.map = tex; n.s.material.opacity = 1; n.s.material.needsUpdate = true; n.s.position.copy(p); n.base = scale; n.v.set((Math.random() - 0.5) * 0.5, 1.3, (Math.random() - 0.5) * 0.5);
   }
   update(dt, headPos, viewportH) {
     this.spark.mat.uniforms.uScale.value = this.smoke.mat.uniforms.uScale.value = Math.max(200, viewportH * 0.5);
-    this.spark.update(dt); this.smoke.update(dt);
+    this.clock += dt; this.spark.update(dt); this.smoke.update(dt);
     for (const b of this.beams) if (b.busy && b.fade > 0) { b.life -= dt; if (b.life <= 0) b.release(); else b.mesh.material.opacity = b.life / b.fade; }
     for (const b of this.bolts) if (b.busy) b.update(dt);
     for (const r of this.rings) if (r.on) { r.t += dt; const f = r.t / r.dur; if (f >= 1) { r.on = false; r.m.visible = false; continue; } r.m.scale.setScalar(Math.max(0.1, r.r * (1 - (1 - f) * (1 - f)))); r.m.material.opacity = 1 - f; }

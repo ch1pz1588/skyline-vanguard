@@ -79,7 +79,7 @@ export class Player {
     if (o.pushMul != null && o.jumpMul == null) o.jumpMul = D.jumpMul * o.pushMul / 1.15;
     if (o.maxLaunch != null && o.maxJump == null) o.maxJump = D.maxJump * o.maxLaunch / 11;
     if (o.autoStick && o.cling == null) o.cling = true;
-    this.loco = { ...D, ...o };
+    this.loco = { ...D, ...o }; this.loco.jumpMul *= D.boost; this.loco.maxJump *= D.boost;
   }
   syncC() { this.c.copy(this.g.rig.head); this.c.y -= BODY.chest; }
   get headPos() { return this.g.rig.head; }
@@ -432,7 +432,7 @@ export class Player {
     this.gravityScale = 1; this.walkEnabled = true; this.dragK = 0; this.airControl = T.player.airControl; this.bounce = L.bounce || 0; this.maxSpeed = T.player.terminalSpeed;
     if (hero) hero.physics(h);
     if (this.walkEnabled && this.stickWalk && this.moveDir.lengthSq() > 0.0001) {
-      const sp = T.player.walk * (hero ? hero.speedMul() : 1) * (this.moveDir.lengthSq() > 0.85 ? T.player.sprint * 0.8 : 1);
+      const sp = T.player.walk * T.loco.boost * (hero ? hero.speedMul() : 1) * (this.moveDir.lengthSq() > 0.85 ? T.player.sprint * 0.8 : 1);
       if (this.grounded) { const k = 1 - Math.exp(-14 * h); vel.x += (this.moveDir.x * sp - vel.x) * k; vel.z += (this.moveDir.z * sp - vel.z) * k; }
       else { vel.x += this.moveDir.x * this.airControl * h; vel.z += this.moveDir.z * this.airControl * h; }
     }

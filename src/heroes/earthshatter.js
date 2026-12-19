@@ -42,6 +42,8 @@ export class Earthshatter extends KitHero {
   /** The rage meter (always on his display), with the seconds of Gamma Overload left in front of it while that runs. */
   hudMeter() { const r = this.pstate.rage || 0, o = this.overloadT > 0 ? `OVERLOAD ${Math.ceil(this.overloadT)}s  ` : ''; return { label: o + (r > 95 ? 'MAX RAGE' : `Rage ${Math.round(r)}%`), frac: r / 100, hex: this.overloadT > 0 ? GAMMA : 0xff6a2a }; }
   get over() { return this.overloadT > 0; }
+  /** Bit 32: Gamma Overload is running (other players see him bigger). */
+  propBits() { return this.over ? 32 : 0; }
   get fxHex() { return this.over ? GAMMA : this.pal.glow; }
   hudRows() {
     const pc = Math.max(this.punchCd[0], this.punchCd[1]);

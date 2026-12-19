@@ -176,7 +176,7 @@ class Returning extends Basic {
     const g = this.g, H = this.H, w = g.rig.hands[this.hand]; if (!this.inHand || !w.present) return false;
     if (o.from) this.p.copy(o.from); else this.p.copy(w.pos).addScaledVector(w.dir, 0.3);
     const d = o.dir ? throwAim(H, this.p, _d.copy(o.dir).normalize()) : aimDir(H, this.hand, 9, this.b.range || 34, _d); // o.dir: the way a flung hand was moving
-    this.v.copy(d).multiplyScalar(this.b.speed || 36); if (!o.dir) this.v.addScaledVector(w.rel, 0.4); this.state = 'out'; this.d = 0; this.t = 0; this.hit.clear();
+    this.v.copy(d).multiplyScalar(this.b.speed || 36); if (!o.dir) this.v.addScaledVector(w.rel, 0.4); if (o.power) this.v.multiplyScalar(o.power); this.state = 'out'; this.d = 0; this.t = 0; this.hit.clear();
     this.bounces = o.bounces || 0; this.mul = o.mul || 1; this.dmg = o.dmg || this.b.dmg || 34;
     if (!this.mesh && H.propMesh) this.mesh = H.propMesh(this.hand); if (this.mesh) { g.scene.add(this.mesh); this.mesh.visible = true; this.mesh.position.copy(this.p); }
     H.setPropHeld && H.setPropHeld(this.hand, false); g.sfx.play('whoosh', w.pos, 0.8, 0.8); g.input.pulse(this.hand, 0.7, 70); return true;

@@ -49,9 +49,9 @@ const hp0 = await ev(lead, (id) => window.__SV.game.enemies.byId.get(id).hp, tar
 await ev(other, (id) => { const g = window.__SV.game; g.enemies.byId.get(id).hurt(30, null, 1, {}); }, target.id); await pump(10);
 const hp1 = await ev(lead, (id) => window.__SV.game.enemies.byId.get(id).hp, target.id); check('guest hit reaches the host enemy', hp0 - hp1 > 25, `hp ${hp0} -> ${hp1}`);
 const hpG = await ev(other, (id) => { const e = window.__SV.game.enemies.byId.get(id); return e.hp / e.maxHp; }, target.id); check('...and the guest copy shows the lower health', hpG < 0.99, 'frac ' + hpG.toFixed(2));
-// ---- guest kills it: both get rewards ----
+// ---- guest kills it: both get rewards ---- (0.23: 5000, was 9999: the host now refuses a single hit of more than 6000 as impossible)
 const k0 = await Promise.all([A, B].map((t) => ev(t, () => window.__SV.game.net && JSON.parse(localStorage.getItem('skyline-vanguard/save/v1')).stats.kills)));
-await ev(other, (id) => { window.__SV.game.enemies.byId.get(id).hurt(9999, null, 1, {}); }, target.id); await pump(14);
+await ev(other, (id) => { window.__SV.game.enemies.byId.get(id).hurt(5000, null, 1, {}); }, target.id); await pump(14);
 const k1 = await Promise.all([A, B].map((t) => ev(t, () => JSON.parse(localStorage.getItem('skyline-vanguard/save/v1')).stats.kills)));
 check('kill is paid to both players', k1[0] === k0[0] + 1 && k1[1] === k0[1] + 1, JSON.stringify({ before: k0, after: k1 }));
 const gone = await Promise.all([lead, other].map((t) => ev(t, (id) => !window.__SV.game.enemies.byId.has(id), target.id))); check('dead enemy removed on both', gone[0] && gone[1]);

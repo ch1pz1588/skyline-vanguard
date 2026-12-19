@@ -20,7 +20,7 @@ import { buildShield, SHIELD_AT, buildHammer, HOLD } from './rig.js';
 import { glowMat, strike } from './powers.js';
 import { el } from './abilities.js';
 import { ULTS } from './ultimates.js';
-import { ChargeReticle, FourCharge, handMotion, inCone, groundAt, groundShock } from './moves.js';
+import { ChargeReticle, FourCharge, handMotion, handPlace, inCone, groundAt, groundShock } from './moves.js';
 import { clamp } from '../core/util.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _o = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -31,6 +31,7 @@ const C = {
   charge: 1.1, spread: 0.35, outSpeed: 1.2, standDmg: 120, standR: 9, // Last Stand (now the opening burst of God's Arsenal)
   arsenal: 14, waveSpeed: 2.6, waveCd: 0.8, waveDmg: 75, waveRange: 14, waveCone: 48, slamSpeed: 1.5, slamCd: 1.6, slamDmg: 100, slamR: 10, // Thunder Wave, Storm Breaker
   divine: 0.5, divineR: 1.15, boltMul: 3, boltRange: 60, // Divine Protection
+  throwBack: 0.12, throwSpeed: 2, throwFull: 3.4, // Shield Throw (0.24): pull the arm back this far (m), then let go of the grip with the hand moving forward at least this fast (m/s); throwFull = a full-strength throw
 };
 const LHEX = 0xbfe6ff, HM = 0; // lightning colour; the hammer hand (the one without the shield)
 
@@ -43,6 +44,7 @@ export class Bastion extends KitHero {
     this.strikeCd = 0; this.rushCd = 0; this.rushT = 0; this.rushDir = new THREE.Vector3(); this.rushHit = new Set(); this.four = new FourCharge(this, C.charge); this.spread0 = 0; this.reticle = null; this.m = {};
     this.strikes = 0; this.rushes = 0; this.stands = 0;
     this.hammer = buildHammer(this.spec); this.hammer.position.set(-HOLD.x, HOLD.y, 0); this.hammer.visible = false; this.hands[HM].mesh.add(this.hammer); // God's Arsenal: there only while it runs
+    this.cock = null; this.pl = {}; this.m3 = {}; this.throws = 0; this.lastThrow = null;
     this.arsenalT = 0; this.waveCd = 0; this.slamCd = 0; this.hamTouch = false; this.m2 = {}; this.waves = 0; this.slams = 0; this.boltsBack = 0;
   }
   get customUlt() { return true; } // Last Stand is the all-four gesture (tick), not hold-Y
@@ -81,6 +83,7 @@ export class Bastion extends KitHero {
     this.blocking = shield && !all4 && (this.rushT > 0 || (L.gripHeld && !L.triggerHeld && P.energy > 0.5));
     if (this.blocking && this.rushT <= 0) P.energy = Math.max(0, P.energy - C.guardDrain * (1 - this.mod('s3')) * dt);
     if (shield && !all4 && this.rushT <= 0) { this.shieldStrike(); this.shieldRush(); }
+    this.throwGesture(all4);
     if (this.rushT > 0) this.rushTick(dt);
     if (this.arsenalT > 0) this.arsenalTick(dt, all4);
     if (this.reticle) this.reticle.update(all4, this.four.k, P.ult >= 100, this.four.armed);
@@ -135,6 +138,23 @@ export class Bastion extends KitHero {
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.random() * 0.3; g.fx.bolt(_c.copy(at).setY(at.y + 0.25), _a.set(at.x + Math.cos(a) * C.slamR, at.y + 0.25, at.z + Math.sin(a) * C.slamR), { r: 0.025, hex: LHEX, jag: 0.25, seg: 9, life: 0.3 }); }
     g.fx.ring(_c.copy(at).setY(at.y + 0.1), _a.set(0, 1, 0), 0xffffff, C.slamR * 1.3, 0.55);
     g.sfx.play('thunder', at, 1, 0.9); g.input.pulse(HM, 1, 160); P.shake = Math.max(P.shake, 0.8); this.slams++;
+  }
+  /**
+   * Shield Throw (0.24, in place of the A button): hold the shield hand's grip (which is also Shield Block), pull your arm back, swing it
+   * forward and let go of the grip. The shield flies the way your hand was moving, faster for a faster swing, bounces through up to five
+   * enemies and comes back. Letting go without having pulled back, or with a slow hand, just lowers the block.
+   */
+  throwGesture(all4) {
+    const g = this.g, h = g.input.hands[SH], w = g.rig.hands[SH]; if (!w.present || all4 || g.player.dead) { this.cock = null; return; }
+    if (h.gripHeld && !h.triggerHeld && this.basic.inHand && this.rushT <= 0) {
+      const f = handPlace(g, SH, this.pl).fwd, K = this.cock || (this.cock = { max: f, back: false, v: new THREE.Vector3(), sp: 0 }); K.max = Math.max(K.max, f); if (K.max - f > C.throwBack) K.back = true;
+      const m = handMotion(g, SH, this.m3); K.sp = Math.max(K.sp * 0.8, m.fwd > 0.5 ? m.sp : 0); if (m.fwd > 0.5 && m.sp > 1) K.v.copy(w.rel); // (the best forward speed of the last few frames: the hand is often already slowing as the finger lets go)
+      return;
+    }
+    const K = this.cock; this.cock = null; if (!K || !K.back || h.gripHeld || h.triggerHeld || K.sp < C.throwSpeed || !this.basic.inHand) return;
+    const a = this.specials[0]; if (!this.tryUse(a.key, a.cd ?? 7, a.cost ?? 20)) return;
+    const power = clamp(K.sp / C.throwFull, 0.75, 1.4); this.blocking = false;
+    if (this.basic.launch({ dir: K.v, bounces: a.bounces || 5, dmg: a.dmg, mul: this.consumeShieldCharge(), power })) { this.throws++; this.lastThrow = { sp: +K.sp.toFixed(2), power: +power.toFixed(2), dir: K.v.clone().normalize().toArray().map((x) => +x.toFixed(2)) }; }
   }
   /** Where the shield face is and which way it faces (out of the forearm). */
   shieldAt(out) { this.shieldMesh.updateMatrixWorld(true); return this.shieldMesh.getWorldPosition(out); }
