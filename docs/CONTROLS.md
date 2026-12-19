@@ -82,6 +82,12 @@ Hand tracking (no controllers) also works: pinch = trigger, fist = grip, thumb +
 
 ## The six heroes
 
+### 0.26: Dealer
+
+* **Explosive Staff:** hold the right grip (the staff appears in your right hand) and swing it into enemies. Hits in a row build explosive energy; a hit about half a second after the last one is a timed hit.
+* **Kinetic Cards:** hold the left trigger to charge a card in your left hand (up to 1.4 s), let go to throw it where the hand points, or flick it.
+* **Royal Flush (ultimate):** hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward.
+
 ### 0.24: three control changes
 
 * **Bastion Zero, Shield Throw:** no longer the A button. Hold the right grip, pull your arm back, swing it forward and let go of the grip. It flies the way your hand was moving; a harder swing is a faster throw. Holding the grip without throwing is still Shield Block.

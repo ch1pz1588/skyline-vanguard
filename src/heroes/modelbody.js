@@ -9,9 +9,10 @@ import * as THREE from 'three';
 import tempestforge from './models/tempestforge.js';
 import redline from './models/redline.js';
 import aetherion from './models/aetherion.js';
+import dealer from './models/dealer.js';
 
-const SOURCES = { tempestforge, redline, aetherion };
-const OWN_FACE = new Set(['aetherion']); // models whose face is used exactly as modelled: nothing is painted over it (0.25)
+const SOURCES = { tempestforge, redline, aetherion, dealer };
+const OWN_FACE = new Set(['aetherion', 'dealer']); // models whose face is used exactly as modelled: nothing is painted over it (0.25)
 const cache = new Map();
 const bytes = (b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
