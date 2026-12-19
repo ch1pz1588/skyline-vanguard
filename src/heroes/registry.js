@@ -10,6 +10,7 @@ import { Redline } from './redline.js';
 import { Monkey } from './monkey.js';
 import { KitHero } from './kithero.js';
 import { HEROES } from '../data/heroes.js';
+import { Dealer } from './dealer.js';
 
-export const HERO_CLASSES = { monkey: Monkey, threadrunner: Threadrunner, aetherion: Aetherion, tempestforge: TempestForge, earthshatter: Earthshatter, bastion: Bastion, razorback: Razorback, redline: Redline };
+export const HERO_CLASSES = { monkey: Monkey, threadrunner: Threadrunner, aetherion: Aetherion, tempestforge: TempestForge, earthshatter: Earthshatter, bastion: Bastion, razorback: Razorback, redline: Redline, dealer: Dealer };
 export function makeHero(g, id) { if (!HEROES[id]) id = 'monkey'; const C = HERO_CLASSES[id] || KitHero; return new C(g, id); }

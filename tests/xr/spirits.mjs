@@ -20,7 +20,7 @@ let s = await ev(() => { const g = window.__SV.game; return { form: g.hero.id, s
 check('new players start as the monkey', s.form === 'monkey' && s.monkeyHands === 'monkey', JSON.stringify({ form: s.form }));
 check('first-person hands are rigged with fingers (16 bones each)', s.hands.every((n) => n === 16), JSON.stringify(s.hands));
 const pill = await ev(() => window.__SV.game.spirits.orbs.map((o) => [o.id, !!o.pillar, o.rar.name]));
-check('the city starts with two visible spirits (Threadrunner, common, and since 0.15 Redline, rare, each with a light pillar) and one hidden (Aetherion, epic, no pillar)', s.spirits.length === 3 && s.spirits.every((x) => x.state === 'world' && !x.collected) && JSON.stringify(pill.filter((x) => x[0] !== 'monkey')).includes('["threadrunner",true,"Common"]') && JSON.stringify(pill).includes('["aetherion",false,"Epic"]') && JSON.stringify(pill).includes('["redline",true,"Rare"]'), JSON.stringify(pill));
+check('the city starts with two visible spirits (Threadrunner, common, and since 0.15 Redline, rare, each with a light pillar) and one hidden (Aetherion, epic, no pillar)', s.spirits.length === 4 && s.spirits.every((x) => x.state === 'world' && !x.collected) && JSON.stringify(pill.filter((x) => x[0] !== 'monkey')).includes('["threadrunner",true,"Common"]') && JSON.stringify(pill).includes('["aetherion",false,"Epic"]') && JSON.stringify(pill).includes('["redline",true,"Rare"]') && JSON.stringify(pill).includes('["dealer",true,"Epic"]'), JSON.stringify(pill)); // (0.26: and Dealer, epic, on the HQ roof)
 const deny = await ev(() => { const g = window.__SV.game; return g.transform('threadrunner', { instant: true }); });
 check('you cannot transform into a hero whose spirit you have not found', deny === false);
 

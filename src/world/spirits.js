@@ -68,6 +68,7 @@ export class Spirits {
     const g = this.g, C = g.cityData, blds = C.boxes.filter((b) => b.kind === 'bld');
     switch (id) {
       case 'threadrunner': return new THREE.Vector3(LANDMARKS.launch.x + 5.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z - 3.5); // at gorilla head height
+      case 'dealer': return new THREE.Vector3(LANDMARKS.launch.x - 5.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z - 3.5); // on the HQ roof with the other starting spirits (0.26)
       case 'redline': return new THREE.Vector3(LANDMARKS.launch.x - 5.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z + 3.5); // across the launch pad from the first spirit
       case 'aetherion': { // the roof of the tallest tower in Luma Heights (off-centre if a spire sits in the middle)
         const b = blds.filter((q) => q.district === 'neon').sort((a, q) => q.y1 - a.y1)[0]; const spire = C.roof.spires.find((s) => Math.abs(s.x - (b.x0 + b.x1) / 2) < 1 && Math.abs(s.z - (b.z0 + b.z1) / 2) < 1 && Math.abs(s.y - b.y1) < 1);

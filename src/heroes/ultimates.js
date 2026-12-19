@@ -89,6 +89,7 @@ export const PASSIVES = {
     hit: (H, p, e, dealt) => { p.rage = Math.min(100, (p.rage || 0) + dealt * 0.12); p.t = H.g.time; },
     dmg: (H, p) => 1 + (p.rage || 0) / 200, tick: (H, p, dt) => { if (p.rage > 0 && H.g.time - (p.t || 0) > 3) p.rage = Math.max(0, p.rage - 6 * dt); } },
   blockcharge: { text: 'Blocking attacks builds defensive energy; when it is full your next Shield Strike, Rush or throw hits twice as hard and stuns' },
+  explosive: { text: 'Staff hits in a row build explosive energy, up to 5: +12% damage and a bigger blast for each. A hit in rhythm (0.35 to 0.95 s after the last) is a timed hit: +50%' },
   momentum: { text: 'Heals 7% of the damage you deal, up to 8 health a second. Claw hits in a row also build momentum, up to 10: +6% damage and faster slashes for each' },
   regenerate: { text: 'Always healing, even in the middle of a fight', tick: (H, p, dt) => { const P = H.g.player; if (!P.dead && P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + 2.6 * dt); } },
   speedDmg: { text: 'Hits harder the faster you move (+1.5% per m/s)', dmg: (H) => 1 + Math.min(0.45, H.g.player.speed * 0.015) },

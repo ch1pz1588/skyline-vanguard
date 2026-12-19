@@ -22,7 +22,7 @@ const st = () => ev(() => { const g = window.__SV.game, H = g.hero, P = g.player
 // ---- 1. he is in the hero selection
 await ev(() => { const S = window.__SV, g = S.game; g.settings.set('unlockAll', true); S.hub('monkey'); g.hub.tab = 'Collection'; g.hub.con.invalidate(); S.step(6); });
 const sel = await ev(() => { const g = window.__SV.game, S = window.__SV; return { ids: g.heroIds(), card: g.hub.con.buttons.some((b) => b.id === 'hcredline'), cardIn: (() => { const b = g.hub.con.buttons.find((q) => q.id === 'hcredline'); return !!b && b.x >= 0 && b.x + b.w <= g.hub.con.cw && b.y + b.h <= g.hub.con.ch; })(), sockets: g.shrine ? g.shrine.sockets.length : (g.spirits.shrine ? g.spirits.shrine.sockets.length : -1), dexPages: Math.ceil(g.heroIds().length / 4) }; });
-check('1. Redline is in the hero selection: a card on the HQ console (inside the panel), one of the forms the game lists', sel.ids.includes('redline') && sel.card && sel.cardIn && sel.ids.length === 8, JSON.stringify(sel));
+check('1. Redline is in the hero selection: a card on the HQ console (inside the panel), one of the forms the game lists', sel.ids.includes('redline') && sel.card && sel.cardIn && sel.ids.length === 9, JSON.stringify(sel));
 await ev(() => { const g = window.__SV.game, b = g.hub.con.buttons.find((q) => q.id === 'hcredline'); b.cb(); window.__SV.step(4); });
 const pick = await ev(() => { const g = window.__SV.game; return { sel: g.hub.heroSel, avatar: !!(g.hub.avatar && g.hub.avatar.body.model) }; });
 check('picking his card shows him on the stand', pick.sel === 'redline' && pick.avatar, JSON.stringify(pick));

@@ -15,7 +15,7 @@ const fade = (t, d) => Math.min(1, (d - t) * 60); // ease the last few milliseco
 
 /** Each entry returns [durationSeconds, sampleFn(t, i) -> -1..1]. */
 /** A soft bell chord, one root per spirit so you can tell them apart by ear. */
-function spiritChord(n) { const root = [392, 440, 523, 587, 659, 784, 349][n]; return [1.4, (t) => (Math.sin(6.283 * root * t) * 0.3 + Math.sin(6.283 * root * 1.5 * t) * 0.18 + Math.sin(6.283 * root * 2 * t) * 0.1 + Math.sin(6.283 * root * 3.01 * t) * 0.04) * env(t, 0.02, 1.8) * (1 + 0.2 * Math.sin(6.283 * 5 * t))]; }
+function spiritChord(n) { const root = [392, 440, 523, 587, 659, 784, 349, 466][n]; return [1.4, (t) => (Math.sin(6.283 * root * t) * 0.3 + Math.sin(6.283 * root * 1.5 * t) * 0.18 + Math.sin(6.283 * root * 2 * t) * 0.1 + Math.sin(6.283 * root * 3.01 * t) * 0.04) * env(t, 0.02, 1.8) * (1 + 0.2 * Math.sin(6.283 * 5 * t))]; }
 /** Render one recipe to samples. A sound that would go past full scale is turned down as a whole to fit (never chopped flat, which crackles). */
 export function renderSound(make) {
   const [d, f] = make(), n = Math.floor(d * SR), ch = new Float32Array(n); let peak = 0;
@@ -72,7 +72,7 @@ const BANK = {
   land: () => { const o = tone(), d = dark(0.15); return [0.35, (t) => (o(44 + 62 * Math.exp(-t * 20)) * 0.9 * env(t, 0.003, 10) + d() * 1.5 * env(t, 0.002, 22)) * fade(t, 0.35)]; },
   // spirits and transformations: a shimmering chord per spirit (note = its place in a pentatonic scale), a rising arpeggio when
   // you collect one, a swirling sweep and a deep boom when you transform. The monkey hoots and drums its chest.
-  spirit0: () => spiritChord(0), spirit1: () => spiritChord(1), spirit2: () => spiritChord(2), spirit3: () => spiritChord(3), spirit4: () => spiritChord(4), spirit5: () => spiritChord(5), spirit6: () => spiritChord(6), spiritm: () => spiritChord(6),
+  spirit0: () => spiritChord(0), spirit1: () => spiritChord(1), spirit2: () => spiritChord(2), spirit3: () => spiritChord(3), spirit4: () => spiritChord(4), spirit5: () => spiritChord(5), spirit6: () => spiritChord(6), spirit7: () => spiritChord(7), spiritm: () => spiritChord(6),
   collect: () => [1.6, (t) => { const f = [523, 659, 784, 988, 1175, 1568][Math.min(5, Math.floor(t / 0.09))]; return (Math.sin(6.283 * f * t) * 0.35 + Math.sin(6.283 * f * 2.01 * t) * 0.12 + Math.sin(6.283 * f * 3 * t) * 0.05) * env(t, 0.004, 1.6); }],
   transform: () => [1.5, (t) => { const sweep = Math.sin(6.283 * (180 + 700 * t * t) * t) * 0.3 * Math.min(1, t * 3) * (t < 0.85 ? 1 : env(t - 0.85, 0.001, 8)); const boom = t > 0.85 ? (Math.sin(6.283 * (70 - 30 * (t - 0.85)) * (t - 0.85)) * 0.9 + rnd() * 0.25 * env(t - 0.85, 0.001, 20)) * env(t - 0.85, 0.003, 4) : 0; return sweep + boom + rnd() * 0.12 * Math.sin(Math.PI * Math.min(1, t / 0.9)); }],
   hoot: () => [0.7, (t) => { const k = t < 0.28 ? 0 : 1; const tt = k ? t - 0.32 : t; if (tt < 0) return 0; const f = (k ? 520 : 430) + 140 * Math.sin(Math.PI * Math.min(1, tt / 0.24)); return (Math.sin(6.283 * f * tt) * 0.5 + Math.sin(6.283 * f * 2 * tt) * 0.12 + rnd() * 0.04) * Math.sin(Math.PI * Math.min(1, tt / 0.26)); }],

@@ -84,15 +84,16 @@ export class Hub {
     const g = this.g, all = Settings.get('unlockAll'), found = Save.collected().length;
     p.text(`Spirits in your shrine: ${found} / ${HERO_IDS.length}`, 36, 214, { size: 36, weight: 700, color: THEME.gold, maxW: 640 }); p.bar(690, 196, 200, 26, found / HERO_IDS.length, THEME.gold);
     p.text('Grab spirits, carry them home and set them in the Spirit Shrine (left of this console). Hold one and pull the trigger to transform.', 36, 254, { size: 24, color: THEME.dim, maxW: 860 });
+    const wide = FORM_IDS.length > 8, per = wide ? 5 : 4, cw = wide ? 171 : 206, step = wide ? 177 : 218; // (0.26: nine forms: five to a row, narrower cards)
     FORM_IDS.forEach((id, k) => {
-      const d = HEROES[id], h = Save.hero(id), col = k < 4 ? k : k - 4, row = k < 4 ? 0 : 1, x = 24 + col * 218 + (row && FORM_IDS.length < 8 ? 109 : 0), y = 284 + row * 262, sel = this.heroSel === id, cur = Save.data.form === id, open = Save.isUnlocked(id, all);
-      p.btn('hc' + id, x, y, 206, 248, '', () => { this.heroSel = id; this.setAvatar(); }, { sel, fill: sel ? '#26438c' : open ? THEME.panel : '#0b0f1e' });
-      if (open) { p.rect(x + 10, y + 10, 186, 120, hex(d.colors.suit), 14, hex(d.colors.glow), 3); p.rect(x + 10, y + 96, 186, 34, hex(d.colors.trim), 0); p.ctx.beginPath(); p.ctx.arc(x + 103, y + 62, 22, 0, 6.283); p.ctx.fillStyle = hex(d.colors.glow); p.ctx.fill(); }
-      else { p.rect(x + 10, y + 10, 186, 120, '#05070f', 14, '#2b3a6b', 3); p.text('?', x + 103, y + 72, { size: 84, weight: 700, align: 'center', color: '#3c5aa8' }); }
+      const d = HEROES[id], h = Save.hero(id), col = k % per, row = Math.floor(k / per), x = 24 + col * step + (row && FORM_IDS.length < 8 ? 109 : 0), y = 284 + row * 262, sel = this.heroSel === id, cur = Save.data.form === id, open = Save.isUnlocked(id, all);
+      p.btn('hc' + id, x, y, cw, 248, '', () => { this.heroSel = id; this.setAvatar(); }, { sel, fill: sel ? '#26438c' : open ? THEME.panel : '#0b0f1e' });
+      if (open) { p.rect(x + 10, y + 10, cw - 20, 120, hex(d.colors.suit), 14, hex(d.colors.glow), 3); p.rect(x + 10, y + 96, cw - 20, 34, hex(d.colors.trim), 0); p.ctx.beginPath(); p.ctx.arc(x + cw / 2, y + 62, 22, 0, 6.283); p.ctx.fillStyle = hex(d.colors.glow); p.ctx.fill(); }
+      else { p.rect(x + 10, y + 10, cw - 20, 120, '#05070f', 14, '#2b3a6b', 3); p.text('?', x + cw / 2, y + 72, { size: 84, weight: 700, align: 'center', color: '#3c5aa8' }); }
       const rr = id !== 'monkey' && SPIRIT_RARITY[d.spirit.rarity];
-      p.text(open ? d.name : 'Unknown spirit', x + 103, y + 166, { size: 27, weight: 700, align: 'center', color: open ? hex(d.colors.glow) : '#6d7aa5', maxW: 190 });
-      p.text(rr ? rr.name.toUpperCase() + ' SPIRIT' : 'STARTING FORM', x + 103, y + 198, { size: 20, weight: 700, align: 'center', color: rr ? hex(rr.color) : THEME.dim, maxW: 190 });
-      p.text(cur ? 'CURRENT FORM' : open ? (id === 'monkey' ? 'STARTING FORM' : `LV ${h.level}${Save.data.quick === id ? '  ·  QUICK' : ''}`) : (all ? 'TEST MODE' : 'LOCKED'), x + 103, y + 230, { size: 21, align: 'center', weight: 700, color: cur ? THEME.good : open ? THEME.text : '#5d6b95' });
+      p.text(open ? d.name : 'Unknown spirit', x + cw / 2, y + 166, { size: 27, weight: 700, align: 'center', color: open ? hex(d.colors.glow) : '#6d7aa5', maxW: cw - 16 });
+      p.text(rr ? rr.name.toUpperCase() + ' SPIRIT' : 'STARTING FORM', x + cw / 2, y + 198, { size: 20, weight: 700, align: 'center', color: rr ? hex(rr.color) : THEME.dim, maxW: cw - 16 });
+      p.text(cur ? 'CURRENT FORM' : open ? (id === 'monkey' ? 'STARTING FORM' : `LV ${h.level}${Save.data.quick === id ? '  ·  QUICK' : ''}`) : (all ? 'TEST MODE' : 'LOCKED'), x + cw / 2, y + 230, { size: 21, align: 'center', weight: 700, color: cur ? THEME.good : open ? THEME.text : '#5d6b95' });
     });
     // detail card
     const id = this.heroSel, d = HEROES[id], h = Save.hero(id), x = 912, w = 600, open = Save.isUnlocked(id, all), cur = Save.data.form === id;

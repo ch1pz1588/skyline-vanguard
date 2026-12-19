@@ -159,6 +159,28 @@ export const HEROES = {
       { id: 'ult', name: 'Berserker+', desc: '+2 s Berserker Unleashed and faster ultimate charge per rank.', max: 2, cost: 2, req: ['focus'], mods: { frenzy: 2, charge: 0.1 }, x: 1, y: 2 },
     ],
   },
+  dealer: {
+    // 0.26. His body is the player's own model (assets/dealer.glb): a top-hatted armoured gambler in black, deep red and gold, with pink light.
+    id: 'dealer', name: 'Dealer', title: 'The House Always Wins', role: 'Melee / Explosives', align: 'antihero',
+    look: 'mask model:dealer emb:none glove:gauntlet glovec:141418 bulk:1.3 hands:1.25', colors: { suit: 0x17171b, trim: 0xc9a24a, glow: 0xff3fb4 },
+    blurb: 'An armoured gambler in a top hat. His staff bursts pink on every hit, his cards are charged until they explode, and when the meter is full he deals the whole hand at once.',
+    stats: { hp: 125, energy: 110, dmg: 1 }, spirit: { rarity: 'epic', source: 'world', hint: 'On the HQ rooftop, by the launch pad', note: 7 },
+    move: { kit: 'none', loco: { jumpMul: 1.25, maxJump: 8.5 } }, basic: { t: 'none', melee: 1.2, el: 'force' },
+    noButtons: true, s: [], u: { n: 'Royal Flush', t: 'quake', el: 'force' }, p: { n: 'Explosive Energy', t: 'explosive' },
+    controls: ['Explosive Staff: hold the right grip and the staff is in your right hand. Swing it into enemies: every hit is a small pink blast',
+      'Hits in a row build explosive energy (up to 5). A hit that lands in rhythm, about half a second after the last, is a timed hit: +50% and a bigger blast',
+      'Kinetic Cards: hold the left trigger. A card appears in your left hand and charges for up to 1.4 s. Let go to throw it where the hand points, or flick it. It explodes on what it hits; a full charge is a much bigger blast',
+      'Royal Flush (ultimate): hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward: seven fully charged cards in a fan'],
+    palettes: [pal('House Colours', 0x17171b, 0xc9a24a, 0xff3fb4, 0)],
+    skills: [
+      { id: 'pow', name: 'Loaded Dice', desc: '+8% damage with everything per rank.', max: 3, cost: 1, req: [], mods: { dmg: 0.08 }, x: 0, y: 0 },
+      { id: 's1', name: 'Heavier Staff', desc: '+15% Explosive Staff damage per rank.', max: 3, cost: 1, req: ['pow'], mods: { s1: 0.15 }, x: 1, y: 0 },
+      { id: 's2', name: 'Marked Cards', desc: '+15% Kinetic Card damage per rank.', max: 3, cost: 1, req: ['pow'], mods: { s2: 0.15 }, x: 2, y: 0 },
+      { id: 'tough', name: 'Poker Face', desc: '+8% maximum health per rank.', max: 3, cost: 1, req: [], mods: { hp: 0.08 }, x: 0, y: 1 },
+      { id: 'focus', name: 'Deep Pockets', desc: '+15 energy per rank.', max: 3, cost: 1, req: ['tough'], mods: { energy: 15 }, x: 1, y: 1 },
+      { id: 'ult', name: 'High Roller', desc: '+20% Royal Flush damage and faster ultimate charge per rank.', max: 2, cost: 2, req: ['focus'], mods: { ult: 0.2, charge: 0.1 }, x: 2, y: 1 },
+    ],
+  },
   redline: {
     // His body is the player's own model (assets/redline.glb, since 0.16): a blue and black armoured bust with yellow buckles and a
     // yellow-framed red visor. The visor holds his fire in. (Before 0.16 he had a built-in look, a firebox head: rig.js 'engine'.)
@@ -185,7 +207,7 @@ export const HEROES = {
   },
 };
 /** The seven collectible heroes (in the order their spirits are easiest to reach; Redline was added last, in 0.15). The monkey is not collectible: it is the default form. */
-export const HERO_IDS = ['threadrunner', 'bastion', 'earthshatter', 'razorback', 'aetherion', 'tempestforge', 'redline'];
+export const HERO_IDS = ['threadrunner', 'bastion', 'earthshatter', 'razorback', 'aetherion', 'tempestforge', 'redline', 'dealer'];
 /** Spirit rarities: how hard each spirit is to get (colours shared with gear). */
 export const SPIRIT_RARITY = {
   common: { name: 'Common', color: 0xc9d2e3, rank: 0 }, rare: { name: 'Rare', color: 0x4ea3ff, rank: 1 }, epic: { name: 'Epic', color: 0xb35cff, rank: 2 },
@@ -194,7 +216,7 @@ export const SPIRIT_RARITY = {
 /** Where each kind of spirit comes from (spirit.source in each hero). */
 export const SPIRIT_SOURCES = { world: 'Found in the city', secret: 'Hidden in a secret place', enemies: 'Breaks free from defeated enemies', challenge: 'Reward for a challenge', boss: 'Dropped by a boss', event: 'Appears during a special event' };
 /** Spirits that sit in the city from the start (the others are earned: enemies, challenges, the boss, events). */
-export const LIVE_SPIRITS = ['threadrunner', 'aetherion', 'redline'];
+export const LIVE_SPIRITS = ['threadrunner', 'aetherion', 'redline', 'dealer'];
 export const FORM_IDS = ['monkey', ...HERO_IDS];
 for (const id of FORM_IDS) { const h = HEROES[id]; if (h.s) h.s = h.s.map((a) => ({ ...a, desc: a.desc || describe(a) })); }
 

@@ -4,7 +4,7 @@ import { launch } from './harness.mjs';
 const t = await launch({ iwer: false, width: 320, height: 180 });
 await t.page.waitForFunction(() => window.__SV && window.__SV.ready, null, { timeout: 60000 });
 let fails = 0; const check = (n, ok, x = '') => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : '')); if (!ok) fails++; };
-const heroes = process.argv[2] ? process.argv[2].split(',') : ['monkey', 'threadrunner', 'aetherion', 'tempestforge', 'earthshatter', 'bastion', 'razorback', 'redline'];
+const heroes = process.argv[2] ? process.argv[2].split(',') : ['monkey', 'threadrunner', 'aetherion', 'tempestforge', 'earthshatter', 'bastion', 'razorback', 'redline', 'dealer'];
 for (const id of heroes) {
   const r = await t.page.evaluate(([id, seed]) => { const S = window.__SV, g = S.game; let s = seed; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
     g.settings.set('unlockAll', true); S.start(id, 'patrol'); g.player.teleport(-259, 0, -288, 0); g.player.vel.set(0, 0, 0); g.errors.length = 0; const warn = []; const cw = console.warn, ce = console.error; console.warn = (...a) => warn.push(a.map(String).join(' ').slice(0, 160)); console.error = (...a) => warn.push('E ' + a.map(String).join(' ').slice(0, 160));

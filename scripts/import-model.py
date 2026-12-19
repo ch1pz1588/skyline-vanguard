@@ -39,6 +39,12 @@ MODELS = {
                       waist=-0.3, spine=-0.14, chest=0.02, neck=0.235, head=0.255, head_c=0.37, arm_gate=0.215,
                       glow=(0x38, 0xb6, 0xff), glow_hue=(170, 255), face=dict(x=0.105, y0=0.575, y1=0.775, half=[(0.575, 0.04), (0.62, 0.075), (0.68, 0.1), (0.775, 0.105)], slope=1.2, slack=0.035, keep=True),
                       cloth=lambda r, g, b: r < -1),
+    # Dealer (0.26): the player's own top-hatted gambler bust: black, deep red and gold. Its pink lights are the glow. The face is kept as modelled.
+    'dealer': dict(scale=1.1, eye_y=0.27, eye_to=0.69, tex=1024, quality=84,
+                   shoulder=(0.275, 0.16, 0.0), elbow=(0.34, -0.12, 0.0), wrist=(0.365, -0.34, 0.02),
+                   waist=-0.3, spine=-0.16, chest=0.0, neck=0.18, head=0.2, head_c=0.33, arm_gate=0.215,
+                   glow=(0xff, 0x3f, 0xb4), glow_hue=(285, 340), face=dict(x=0.105, y0=0.575, y1=0.775, half=[(0.575, 0.04), (0.62, 0.075), (0.68, 0.1), (0.775, 0.105)], slope=1.2, slack=0.035, keep=True),
+                   cloth=lambda r, g, b: r < -1),
 }
 
 def main(src, name):
