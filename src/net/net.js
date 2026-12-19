@@ -1,0 +1,156 @@
+// Multiplayer (online co-op, up to ~4 players).
+//
+// Who simulates what:
+//  - Every player simulates their own body and weapons and sends their pose ~15x/second (head, hands, velocity).
+//  - The player who pressed DEPLOY is the mission HOST. Only the host runs enemy AI and the mission director. It sends enemy snapshots ~10x/second
+//    plus a small mission-state message (objective, beacons, hostages) twice a second.
+//  - Guests send damage hits to the host. Enemy bullets and shockwaves are announced to everyone and each player's own copy only checks whether it hit THEM,
+//    so you are never hurt by something you could not see.
+//  - Kill rewards (XP, credits, ultimate charge) and mission rewards go to every player in the squad.
+// The "squad leader" (lowest peer id) is the only one who may deploy while a squad is connected, so two people never start two different missions at once.
+import * as THREE from 'three';
+import { connect } from './transport.js';
+import { HEROES } from '../data/heroes.js';
+import { MISSION_BY_ID } from '../data/content.js';
+import { Settings } from '../core/settings.js';
+import { Save } from '../core/save.js';
+import { makeAvatar } from '../heroes/avatar.js';
+import { KIND_ORDER } from '../enemies/enemy.js';
+
+const _v = new THREE.Vector3(), _lp = new THREE.Vector3(), _rp = new THREE.Vector3(), _lq = new THREE.Quaternion(), _rq = new THREE.Quaternion();
+const r2 = (n) => Math.round(n * 100) / 100;
+const HOST_ONLY = new Set(['snap', 'kill', 'eshot', 'shock', 'mstate', 'mend']); // only the mission host may send these
+
+/** Finger poses to send: thumb, index and middle curl of each hand, 0..9. */
+function fingersOf(H) { if (!H || !H.hands) return null; const out = []; for (const h of H.hands) { out.push(Math.round(h.curls[0] * 9), Math.round(h.curls[1] * 9), Math.round(h.curls[2] * 9)); } return out; }
+/** Which held props are away: 1 = right-hand prop (hammer) thrown, 2 = left-arm prop (shield) thrown. */
+export function propsOf(H) { if (H && H.propBits) return H.propBits(); if (!H || !H.basic || H.basic.inHand === undefined) return 0; return H.basic.inHand ? 0 : (H.basic.hand === 0 ? 2 : 1); }
+export class Net {
+  constructor(g) {
+    this.g = g; this.status = 'offline'; this.room = ''; this.id = null; this.conn = null; this.error = ''; this.peers = new Map(); this.hostId = null; this.live = null;
+    this.poseT = 0; this.snapT = 0; this.mT = 0; this.bSig = ''; this.relay = new URLSearchParams(location.search).get('net');
+  }
+  /** Lowest id of everybody connected: the only player who may deploy missions while in a squad. */
+  get leaderId() { let low = this.id; for (const k of this.peers.keys()) if (k < low) low = k; return low; }
+  get isLeader() { return !this.id || this.leaderId === this.id; }
+  /** True when this machine runs the enemies (solo, in the hub, or hosting the current mission). */
+  get isHost() { return this.g.enemies.auth; }
+
+  async join(room) {
+    this.room = room; this.status = 'connecting'; const g = this.g; g.hub && g.hub.con.invalidate();
+    try {
+      this.conn = await connect(room, { join: (id) => this.onJoin(id), leave: (id) => this.onLeave(id), message: (id, m) => this.onMessage(id, m), error: (e) => { this.error = e; } }, this.relay);
+      this.id = this.conn.id; this.status = 'connected'; g.enemies.net = this; this.sendHello();
+      g.hub && g.hub.flash(`Joined squad ${room}`);
+    } catch (e) { this.status = 'offline'; this.error = String((e && e.message) || e); g.hub && g.hub.flash('Could not connect: ' + this.error); }
+    g.hub && g.hub.con.invalidate();
+  }
+  leave() {
+    try { this.conn && this.conn.leave(); } catch (e) { /* already gone */ }
+    for (const p of this.peers.values()) this.dropPeer(p); this.peers.clear(); this.status = 'offline'; this.hostId = null; this.live = null; this.g.enemies.net = null;
+  }
+  send(t, d, to) { if (this.conn && this.status === 'connected') this.conn.send(t, d, to); }
+
+  // ---- peers ----
+  onJoin(id) {
+    if (this.peers.has(id)) return;
+    this.peers.set(id, { id, name: '', heroId: 'monkey', cos: null, curls: { L: [0.25, 0.16, 0.2, 0.24, 0.28], R: [0.25, 0.16, 0.2, 0.24, 0.28] }, heroName: '', level: 1, pal: 0, avatar: null, avKey: '', head: new THREE.Vector3(0, -500, 0), target: null, vel: new THREE.Vector3(), yaw: 0, hidden: false, inMission: false, last: performance.now() });
+    this.sendHello(id); this.g.hub && (this.g.hub.con.invalidate(), this.g.hub.flash('A player joined your squad'));
+  }
+  onLeave(id) {
+    const p = this.peers.get(id); if (p) { this.dropPeer(p); this.peers.delete(id); }
+    const g = this.g; if (id === this.hostId) { this.hostId = null; this.live = null; if (g.mode === 'world' && g.missions.state === 'guest') g.missions.guestEnd({ ok: false }); }
+    g.hub && g.hub.con.invalidate();
+  }
+  dropPeer(p) { if (p.avatar) { p.avatar.dispose(); p.avatar = null; p.avKey = ''; } }
+  sendHello(to) { const id = Save.data.form || 'monkey', h = Save.hero(id); this.send('hello', { name: Settings.get('name') || 'Hero', hero: id, level: h.level, pal: h.palette, cos: Save.data.monkey }, to); }
+  ensureAvatar(p) {
+    const def = HEROES[p.heroId] || HEROES.monkey, pal = def.palettes[p.pal] || def.palettes[0], key = p.heroId + ':' + p.pal + ':' + p.name + ':' + (p.heroId === 'monkey' ? JSON.stringify(p.cos) : '');
+    if (p.avatar && p.avKey === key) return p.avatar; if (p.avatar) this.dropPeer(p);
+    p.avatar = makeAvatar(p.heroId, pal, { name: p.name || 'Hero', cos: p.cos, farLod: 1 }); p.avKey = key; this.g.scene.add(p.avatar.group); return p.avatar;
+  }
+
+  // ---- per frame ----
+  update(dt) {
+    if (this.status !== 'connected') return; const g = this.g, rig = g.rig, M = g.missions;
+    this.poseT -= dt;
+    if (this.poseT <= 0) {
+      this.poseT = 1 / 15; const h = rig.head, l = rig.hands[0], r = rig.hands[1], yaw = Math.atan2(-rig.headDir.x, -rig.headDir.z), V = g.player.vel; const lp = g.player.handVis(0).clone(), rp = g.player.handVis(1).clone();
+      this.send('pose', { h: [r2(h.x), r2(h.y), r2(h.z), r2(yaw)], l: l.present ? [r2(lp.x), r2(lp.y), r2(lp.z), r2(l.quat.x), r2(l.quat.y), r2(l.quat.z), r2(l.quat.w)] : null,
+        r: r.present ? [r2(rp.x), r2(rp.y), r2(rp.z), r2(r.quat.x), r2(r.quat.y), r2(r.quat.z), r2(r.quat.w)] : null, v: [r2(V.x), r2(V.y), r2(V.z)], hid: g.hero && g.hero.hidden ? 1 : 0, hp: Math.round(g.player.hp / Math.max(1, g.player.maxHp) * 100), m: g.mode === 'world' ? 1 : 0, f: fingersOf(g.hero), x: propsOf(g.hero) });
+    }
+    if (g.mode === 'world' && g.enemies.auth && M.state !== 'guest') { // I am the mission host
+      this.snapT -= dt;
+      if (this.snapT <= 0) { this.snapT = 0.1; const out = []; for (const e of g.enemies.list) if (e.alive && !e.local) out.push([e.id, KIND_ORDER.indexOf(e.kind) + (e.elite ? 16 : 0), r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), Math.round(e.hp / e.maxHp * 1000), e.netFlags ? e.netFlags() : 0, e.level, e.netExtra ? e.netExtra() : 0]); this.send('snap', out); }
+      this.mT -= dt;
+      if (this.mT <= 0) { this.mT = 0.5; this.send('mstate', { id: M.active && M.active.id, obj: M.objective, sub: M.sub, st: M.state, b: M.beaconBeams.map((b) => [r2(b.mesh.position.x), r2(b.mesh.position.z), b.hex || 0xffd24a]), hs: M.hostages.map((h) => [r2(h.m.position.x), r2(h.m.position.z), h.free ? 1 : 0]) }); }
+    }
+    if (this.live && performance.now() - this.live.t > 3500) { this.live = null; g.hub && g.hub.con.invalidate(); }
+    // remote avatars: smooth towards the latest pose
+    const k = 1 - Math.exp(-18 * dt), now = performance.now();
+    for (const p of this.peers.values()) {
+      if (!p.target || now - p.last > 8000) { if (p.avatar) p.avatar.group.visible = false; continue; }
+      const av = this.ensureAvatar(p); av.group.visible = true; const t = p.target;
+      if (p.head.y < -400) p.head.set(t.h[0], t.h[1], t.h[2]); else p.head.lerp(_v.set(t.h[0], t.h[1], t.h[2]), k);
+      p.yaw += Math.atan2(Math.sin(t.h[3] - p.yaw), Math.cos(t.h[3] - p.yaw)) * k; p.vel.set(t.v[0], t.v[1], t.v[2]);
+      const lp = t.l ? _lp.set(t.l[0], t.l[1], t.l[2]) : null, rp = t.r ? _rp.set(t.r[0], t.r[1], t.r[2]) : null, lq = t.l ? _lq.set(t.l[3], t.l[4], t.l[5], t.l[6]) : null, rq = t.r ? _rq.set(t.r[3], t.r[4], t.r[5], t.r[6]) : null;
+      if (t.f && t.f.length === 6) { const c = p.curls; for (let k = 0; k < 2; k++) { const o = k ? c.R : c.L, b = k * 3; o[0] = t.f[b] / 9; o[1] = t.f[b + 1] / 9; o[2] = t.f[b + 2] / 9; o[3] = Math.min(1, o[2] + 0.03); o[4] = Math.min(1, o[2] + 0.06); } }
+      av.setFar(p.head.distanceToSquared(g.rig.head) > (av.isFar ? 11 * 11 : 15 * 15)); // beyond about 15 m another player is drawn with half the triangles (back to full inside 11 m)
+      const props = av.body.props; if (props.hammer) props.hammer.visible = !((t.x | 0) & 1); if (props.shield) props.shield.visible = !((t.x | 0) & 2); if (props.blaze) props.blaze.visible = !!((t.x | 0) & 4); if (props.limiter) props.limiter.visible = !((t.x | 0) & 4);
+      av.pose(p.head, p.yaw, lp, lq, rp, rq, { vel: p.vel, curls: p.curls, dt, fly: p.heroId === 'tempestforge' && Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 6 && !t.g }); // (Aetherion boosts and hovers upright, tilting with his speed)
+    }
+  }
+
+  // ---- outgoing events ----
+  sendShot(pos, vel, hex) { if (this.status === 'connected' && this.peers.size) this.send('shot', { p: [r2(pos.x), r2(pos.y), r2(pos.z)], v: [r2(vel.x), r2(vel.y), r2(vel.z)], hex }); }
+  sendEShot(o) { if (this.status === 'connected' && this.peers.size) this.send('eshot', { k: o.kind, p: [r2(o.pos.x), r2(o.pos.y), r2(o.pos.z)], v: [r2(o.vel.x), r2(o.vel.y), r2(o.vel.z)], d: r2(o.dmg), l: o.life, h: o.hex, a: o.aoe || 0, home: o.home === 'player' || (o.home && o.home.isPlayer) ? 1 : 0, ht: o.homeTurn || 0 }); }
+  sendHit(id, dmg, knock) { if (this.hostId) this.send('hit', { id, d: r2(dmg), k: knock ? [r2(knock.x), r2(knock.y), r2(knock.z)] : null }, this.hostId); }
+  sendStun(id, t) { if (this.hostId) this.send('stun', { id, t }, this.hostId); }
+  sendStatus(id, k, dur, pw) { if (this.hostId) this.send('stat', { id, k, d: dur, p: pw }, this.hostId); }
+  sendThrow(id, v, dmg) { if (this.hostId) this.send('throw', { id, v: [r2(v.x), r2(v.y), r2(v.z)], d: r2(dmg) }, this.hostId); }
+  sendKill(e) { if (this.status === 'connected' && this.peers.size) this.send('kill', { id: e.id, kind: e.kind, lv: e.level, el: e.elite ? 1 : 0, p: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)] }); }
+  sendShock(x, y, z, r, dmg) { if (this.status === 'connected' && this.peers.size) this.send('shock', [r2(x), r2(y), r2(z), r, r2(dmg)]); }
+  sendMissionStart(id) { this.hostId = this.id; this.send('mstart', { id }); }
+  sendMissionEnd(d) { this.send('mend', d); this.hostId = null; }
+
+  // ---- incoming ----
+  onMessage(from, m) {
+    if (!m || typeof m.t !== 'string') return; const g = this.g, d = m.d; let p = this.peers.get(from); if (!p) { this.onJoin(from); p = this.peers.get(from); } p.last = performance.now();
+    if (HOST_ONLY.has(m.t) && from !== this.hostId) return;
+    switch (m.t) {
+      case 'hello': p.name = String(d.name || 'Hero').slice(0, 16); p.heroId = HEROES[d.hero] ? d.hero : 'monkey'; p.cos = d.cos && typeof d.cos === 'object' ? { fur: d.cos.fur | 0, acc: String(d.cos.acc || 'none').slice(0, 16), accColor: d.cos.accColor | 0 } : null; p.heroName = HEROES[p.heroId].name; p.level = d.level | 0; p.pal = d.pal | 0; g.hub && g.hub.con.invalidate(); break;
+      case 'pose': p.target = d; p.hidden = !!d.hid; p.inMission = !!d.m; break;
+      case 'shot': g.projectiles.fire({ kind: 'ally', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: 1.2, hex: d.hex, remote: true }); break;
+      case 'eshot': if (g.mode === 'world') g.projectiles.fire({ kind: d.k, pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), dmg: d.d, life: d.l, hex: d.h, aoe: d.a, home: d.home ? g.playerRef : null, homeTurn: d.ht, remote: true }); break;
+      case 'shock': if (g.mode === 'world') g.combat.shockwave(new THREE.Vector3(d[0], d[1], d[2]), d[3], d[4]); break;
+      case 'hit': { const e = g.enemies.byId.get(d.id); if (e && g.enemies.auth) e.remoteHit(d.d, d.k, from); break; }
+      case 'stun': { const e = g.enemies.byId.get(d.id); if (e && g.enemies.auth) e.stunFor(d.t); break; }
+      case 'stat': { const e = g.enemies.byId.get(d.id); if (e && g.enemies.auth) e.applyStatus(String(d.k), +d.d || 0, +d.p || 0); break; }
+      case 'throw': { const e = g.enemies.byId.get(d.id); if (e && g.enemies.auth) e.throwAt(_v.set(d.v[0], d.v[1], d.v[2]), d.d); break; }
+      case 'pvp': g.arena && g.arena.onNet(from, d); break;
+      case 'pvphit': g.arena && g.arena.onHit(from, d); break;
+      case 'snap': if (g.mode === 'world' && !g.enemies.auth) this.applySnap(d); break;
+      case 'kill': { const e = g.enemies.byId.get(d.id); if (e && e.alive) e.die({ remote: true }); if (g.mode === 'world') g.rewardKill(d.kind, d.lv, new THREE.Vector3(d.p[0], d.p[1], d.p[2]), !!d.el); break; }
+      case 'mstart': if (g.mode === 'world') { this.hostId = from; g.startMission(d.id, true); } break;
+      case 'mstate': this.live = { id: d.id, host: from, t: performance.now() }; if (g.mode === 'world' && g.missions.state === 'guest') this.applyMState(d); else if (g.mode === 'world') g.hub.con.invalidate(); break;
+      case 'mend': if (g.mode === 'world' && g.missions.state === 'guest') g.finishMissionAsGuest(d); this.live = null; this.hostId = null; break;
+    }
+  }
+  /** Join the mission the host is already playing (shown as a button in the HQ console). */
+  joinLive() { const L = this.live; if (!L || this.g.mode !== 'world' || this.g.missions.active) return; this.hostId = L.host; this.g.startMission(L.id, true); }
+
+  applySnap(list) {
+    const mgr = this.g.enemies, seen = new Set();
+    for (const a of list) {
+      const id = a[0]; seen.add(id); let e = mgr.byId.get(id);
+      if (!e) { e = mgr.spawn(KIND_ORDER[a[1] & 15], _v.set(a[2], a[3], a[4]), a[8], id, { elite: a[1] >= 16 }); if (!e) continue; e.yaw = a[5]; e.pos.set(a[2], a[3], a[4]); e.sn.pos.copy(e.pos); }
+      e.sn.pos.set(a[2], a[3], a[4]); e.sn.yaw = a[5]; e.sn.hp = a[6] / 1000 * e.maxHp; e.applyFlags && e.applyFlags(a[7]); e.applyExtra && e.applyExtra(a[9]);
+    }
+    for (const e of mgr.list) if (e.alive && !e.local && !seen.has(e.id)) e.alive = false; // vanished from the host's list without a kill message: just drop it
+  }
+  applyMState(d) {
+    const g = this.g, M = g.missions; M.active = MISSION_BY_ID[d.id] || M.active; M.objective = d.obj; M.sub = d.sub;
+    const sig = JSON.stringify(d.b); if (sig !== this.bSig) { this.bSig = sig; M.clearBeacons(); for (const b of d.b || []) M.beacon(b[0], b[1], 0, b[2]); }
+    if (d.hs && d.hs.length) M.mirrorHostages(d.hs);
+  }
+}
