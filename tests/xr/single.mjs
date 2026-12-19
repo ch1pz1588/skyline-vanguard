@@ -1,0 +1,32 @@
+// The ONE-FILE build is what you upload to GitHub as index.html, so test exactly those bytes: a folder that contains nothing but index.html,
+// opened by a virtual Quest 3. If the page needed any other file (game.js, fonts, images) this would fail with a 404.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { launch, sleep } from './harness.mjs';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-single-'));
+fs.copyFileSync(path.join(root, 'dist/skyline-vanguard.html'), path.join(dir, 'index.html'));
+let fails = 0; const check = (name, ok, extra = '') => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : '')); if (!ok) fails++; };
+const t = await launch({ iwer: true, width: 640, height: 360, query: '?test=1', dir });
+const missing = []; t.page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(t.url)) missing.push(r.status() + ' ' + r.url()); });
+await t.page.waitForFunction(() => window.__SV && window.__SV.ready, null, { timeout: 90000 });
+check('single index.html boots (city built)', true);
+const files = fs.readdirSync(dir); check('folder holds only index.html', files.length === 1 && files[0] === 'index.html', files.join(','));
+const checks = await t.page.evaluate(() => document.getElementById('checks').innerText.replace(/\s+/g, ' '));
+check('launch page shows Immersive VR ready', /Immersive VR ready/.test(checks), checks.slice(0, 200));
+const r = await t.page.evaluate(async () => { try { await window.__SV.game.enterVR(); return { ok: true }; } catch (e) { return { ok: false, err: String((e && e.message) || e) }; } });
+check('Enter VR starts a WebXR session', r.ok, r.err || '');
+await sleep(1500);
+const s = await t.page.evaluate(() => { const g = window.__SV.game; return { presenting: g.renderer.xr.isPresenting, mode: g.mode, frames: g.frames, L: g.input.left.present, R: g.input.right.present }; });
+check('presenting at the VR main menu with both controllers', s.presenting && s.mode === 'menu' && s.L && s.R, JSON.stringify(s));
+await t.page.evaluate(() => { window.__SV.game.enterWorld(); }); await sleep(800);
+const w = await t.page.evaluate(() => { const g = window.__SV.game; return { mode: g.mode, hq: g.atHQ(), regions: g.world ? Object.keys(g.world.regions || {}).length : -1, terrain: !!(g.world && g.world.terrain) }; });
+check('PLAY enters the open world (terrain and regions built)', w.mode === 'world' && w.hq && w.terrain, JSON.stringify(w));
+await t.page.evaluate(() => { const g = window.__SV.game; g.hero.prof.level = 3; window.__SV.start('monkey', 'patrol'); }); await sleep(2500);
+const m = await t.page.evaluate(() => { const g = window.__SV.game; return { mode: g.mode, mission: g.missions.active && g.missions.active.id, enemies: g.enemies.count }; });
+check('an activity starts from the single file', m.mode === 'world' && m.mission === 'patrol', JSON.stringify(m));
+check('no 4xx/5xx requests to our own server', missing.length === 0, missing.join(' | '));
+const errs = t.errors.filter((e) => !/ERR_TUNNEL|fonts\.g/.test(e)); check('no page errors', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 300));
+await t.close(); fs.rmSync(dir, { recursive: true, force: true });
+console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

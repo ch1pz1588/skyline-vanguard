@@ -1,0 +1,130 @@
+<title>Skyline Vanguard</title>
+<meta name="claude:search" content="Skyline Vanguard is a WebXR superhero game for Meta Quest: swing between skyscrapers, fly in powered armor or glide with a grapple. This is its launch page with a live city flyover, a VR check list and an Enter VR button. Also known as a VR superhero action RPG or open-world hero game.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#0a0914">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #0a0914; --panel: rgba(16, 14, 32, 0.78); --line: rgba(255, 255, 255, 0.13);
+  --fg: #ece9f7; --dim: #a8a4c9; --amber: #ffb22e; --cyan: #4ee2ff; --pink: #ff4f9a; --ok: #6ff0a8; --bad: #ff7a7a; --warn: #ffd166;
+  --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 400 17px/1.5 var(--body); }
+body { min-height: 100%; padding-block: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); overflow-x: hidden; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+.veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(10, 9, 20, 0.15) 0%, rgba(10, 9, 20, 0.55) 45%, rgba(10, 9, 20, 0.92) 100%); }
+main { position: relative; z-index: 2; max-width: 760px; margin: 0 auto; padding-block: 12vh 40px; display: grid; gap: 22px; min-width: 0; }
+.eyebrow { font: 600 13px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--cyan); margin: 0; }
+h1 { font: 800 clamp(52px, 13vw, 112px)/0.88 var(--display); letter-spacing: 0.01em; text-transform: uppercase; margin: 8px 0 0; text-wrap: balance; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6); }
+h1 em { font-style: normal; color: var(--amber); }
+.tag { margin: 6px 0 0; color: var(--fg); font-size: clamp(18px, 3.4vw, 22px); max-width: 34ch; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); min-width: 0; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checks li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: baseline; font-size: 16px; }
+.checks b { font-family: var(--display); font-weight: 800; letter-spacing: 0.04em; }
+.checks .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dim); align-self: center; justify-self: center; }
+.checks .ok .dot { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+.checks .no .dot { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+.checks .maybe .dot { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+.checks small { color: var(--dim); display: block; font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+button, .btn { font: 800 26px/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; min-height: 60px; padding: 0 28px; border-radius: 12px; border: 0; cursor: pointer; color: #1a1205; background: var(--amber); box-shadow: 0 6px 0 #a56a00, 0 12px 30px rgba(255, 178, 46, 0.25); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+button:hover:not(:disabled), .btn:hover { filter: brightness(1.1); }
+button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 3px 0 #a56a00; }
+button:disabled { background: #3b3856; color: #8d89b3; box-shadow: none; cursor: not-allowed; }
+button.ghost, .btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); box-shadow: none; font-size: 18px; min-height: 48px; padding: 0 18px; letter-spacing: 0.06em; }
+button:focus-visible, .btn:focus-visible, summary:focus-visible, select:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+.note { color: var(--dim); font-size: 15px; margin: 0; }
+details { border-top: 1px solid var(--line); padding-block: 12px; }
+details:first-of-type { border-top: 0; }
+summary { cursor: pointer; font: 800 20px/1.2 var(--display); letter-spacing: 0.08em; text-transform: uppercase; list-style-position: outside; }
+details > div { padding-top: 10px; color: var(--fg); }
+details p { margin: 0 0 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+td, th { text-align: left; padding: 6px 8px 6px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+th { color: var(--cyan); font: 600 13px var(--display); letter-spacing: 0.14em; text-transform: uppercase; }
+kbd { font: 600 13px var(--body); background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+select { font: 600 16px var(--body); background: #17142b; color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+pre { background: rgba(0, 0, 0, 0.45); border-radius: 8px; padding: 10px; overflow-x: auto; font-size: 13px; margin: 8px 0 0; max-height: 220px; }
+footer { color: var(--dim); font-size: 13px; }
+#loadbar { height: 4px; background: rgba(255, 255, 255, 0.1); border-radius: 2px; overflow: hidden; }
+#loadbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--amber)); transition: width 0.2s; }
+@media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; } }
+</style>
+<!--body-->
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="veil"></div>
+<main>
+  <header>
+    <p class="eyebrow">WebXR · Meta Quest Browser · No PC needed</p>
+    <h1>Skyline <em>Vanguard</em></h1>
+    <p class="tag">Start as a monkey. Find hero spirits hidden across one open world (city, forest, volcano, ice, an alien crash site and more), then become them. Your hands are the controls.</p>
+  </header>
+
+  <section class="card" aria-label="Headset check">
+    <ul class="checks" id="checks">
+      <li class="maybe"><span class="dot"></span><span><b>Checking your device…</b></span></li>
+    </ul>
+  </section>
+
+  <div id="loadbar" hidden><i></i></div>
+  <div class="actions">
+    <button id="enter" type="button" disabled>Enter VR</button>
+    <a id="sendq" class="btn ghost" href="#" target="_blank" rel="noopener" hidden>Send to my Quest</a>
+  </div>
+  <p class="note" id="enter-note">Loading the world…</p>
+
+  <section class="card" aria-label="More information">
+    <details open>
+      <summary>How you play</summary>
+      <div>
+        <p>Everyone starts as a monkey. Your hands move you, exactly like Gorilla Tag: put them on the ground and push back to run, push down fast to jump, push off walls, stroke down a wall to climb it. Glowing hero spirits are hidden around the city; touch one and that hero joins your collection. Hold the right stick click to transform, and hold it again to turn back into the monkey.</p>
+        <table>
+          <tr><th>Control</th><th>Does</th></tr>
+          <tr><td>Hands on surfaces</td><td>Push to move and jump, push off walls, stroke down walls to climb (wall-crawling heroes: grip to hang on)</td></tr>
+          <tr><td>Grip near a bar or hold</td><td>Hang from it: bend the arm to pull up, sweep it to swing, let go to fly. Bounce pads throw you up</td></tr>
+          <tr><td>Grip on a spirit</td><td>Pick it up, bring it to your face to read it, carry it to the Spirit Shrine at headquarters</td></tr>
+          <tr><td>Your fingers</td><td>The trigger bends your index finger, the grip your other fingers, your thumb lifts off the buttons</td></tr>
+          <tr><td>Triggers</td><td>Basic attack, or your hero's movement (thread lines, shield throw)</td></tr>
+          <tr><td>Grips</td><td>Hero movement (hover, hammer flight, lunges), Tempest Forge's hammer (hold to wield, let go mid-swing to throw) and gestures</td></tr>
+          <tr><td><kbd>A</kbd> <kbd>B</kbd> <kbd>X</kbd></td><td>Three special powers (each hero's card shows which)</td></tr>
+          <tr><td>Hold <kbd>Y</kbd></td><td>Ultimate when the meter is full</td></tr>
+          <tr><td>Hold the right stick click</td><td>Transform into your hero, or back into the monkey</td></tr>
+          <tr><td>Right stick / both stick clicks</td><td>Turn / pause (or tap the MENU button on your left wrist)</td></tr>
+        </table>
+      </div>
+    </details>
+    <details>
+      <summary>Heroes</summary>
+      <div>
+        <p>Six heroes, each with its own body, hands, movement and powers. All six are unlocked from the start so you can try them straight away (turn off Settings &gt; All heroes unlocked to earn them as spirits instead: one waits on the headquarters roof, one is hidden high up, others come from enemies, a challenge, the boss and a thunderstorm). Threadrunner swings and climbs walls, Aetherion flies with palm thrusters, Tempest Forge throws a returning hammer and rides it through the sky, Earthshatter leaps and smashes, Bastion Zero blocks and throws a hex shield, Razorback climbs with bone talons and never stays down. Customise your monkey's fur and accessories in the Locker. Try everything in the Training Gym behind the headquarters console.</p>
+      </div>
+    </details>
+    <details id="send-help">
+      <summary>Open this on your Quest</summary>
+      <div>
+        <p>On iPhone: tap <b>Send to my Quest</b>. Meta shows a menu to pick your headset (you may have to sign in to your Meta account first). Put the headset on and this page opens in the Quest Browser.</p>
+        <p>If that does not work: open the Quest Browser, type this page's address once, and bookmark it.</p>
+        <p class="note">Sound and VR only start after you press Enter VR, as the browser requires.</p>
+      </div>
+    </details>
+    <details>
+      <summary>Settings and troubleshooting</summary>
+      <div>
+        <div class="row">
+          <label for="quality">Graphics</label>
+          <select id="quality"><option value="auto">Auto</option><option value="low">Low (Quest 2)</option><option value="med">Medium</option><option value="high">High (Quest 3)</option></select>
+          <button class="ghost" id="reset" type="button">Reset saved progress</button>
+        </div>
+        <p class="note" id="diag-note">Nothing has gone wrong so far.</p>
+        <pre id="diag" hidden></pre>
+      </div>
+    </details>
+  </section>
+  <footer id="build">Build info loading…</footer>
+</main>
