@@ -42,14 +42,31 @@ class Cloud {
   baseA() { return 1; }
 }
 
-const BEAM_GEO = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).translate(0, 0.5, 0);
+const BEAM_GEO = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).translate(0, 0.5, 0);
+/** 0.27.4: beams, bolts and fireballs are shaded as glowing volumes, not flat tubes: brightest where you look straight through the middle
+ *  and fading to nothing at the edge, so a laser has a hot core and a soft outline and never shows the facets of its cylinder. hot = how
+ *  much whiter the middle is. (One small change to the built-in material: no texture, no extra draw call.) */
+function glowShade(mat, hot = 0.55, tube = true) {
+  // (a tube is measured ACROSS its width whatever way you look at it, so a beam you are looking straight down, your own laser, keeps its bright
+  // middle and soft edges; a ball is measured from its centre)
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGN; varying vec3 vGV; varying vec3 vGA;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec3 gn = normal; vec3 ga = vec3(0.0, 1.0, 0.0);\n#ifdef USE_INSTANCING\ngn = mat3(instanceMatrix) * gn; ga = mat3(instanceMatrix) * ga;\n#endif\nvGN = normalMatrix * gn; vGV = -mvPosition.xyz; vGA = mat3(modelViewMatrix) * ga; }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGN; varying vec3 vGV; varying vec3 vGA;')
+      .replace('#include <opaque_fragment>', `{ vec3 gv = normalize(vGV), gn = normalize(vGN); float gf = abs(dot(gn, gv));
+        ${tube ? 'vec3 gc = cross(normalize(vGA), gv); float gl = length(gc); if (gl > 0.001) { float gs = dot(gn, gc / gl); gf = sqrt(max(0.0, 1.0 - gs * gs)); } else gf = 1.0;' : ''}
+        float gk = gf * gf; outgoingLight = mix(outgoingLight, vec3(1.0), ${hot.toFixed(2)} * gk * gk) * (0.3 + 1.0 * gk); diffuseColor.a *= smoothstep(0.0, 0.55, gf); }\n#include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'glow' + hot + tube; return mat;
+}
+const BALL_GEO = new THREE.SphereGeometry(1, 20, 14);
 const RING_GEO = new THREE.RingGeometry(0.82, 1, 40);
 const Y = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
 const _c = new THREE.Color();
 function rgb(hex) { _c.setHex(hex); return _c; }
 
 export class Beam {
-  constructor(fx) { this.fx = fx; this.mesh = new THREE.Mesh(BEAM_GEO, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.mesh.visible = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 18; this.busy = false; this.life = 0; this.fade = 0; }
+  constructor(fx) { this.fx = fx; this.mesh = new THREE.Mesh(BEAM_GEO, glowShade(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))); this.mesh.visible = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 18; this.busy = false; this.life = 0; this.fade = 0; }
   set(a, b, radius = 0.02, hex = 0xffffff, alpha = 1) {
     const F = this.fx; if (F.scope > 0 && F.clock - (this.netT || -9) > 0.09) { this.netT = F.clock; F.net(['m', a.x, a.y, a.z, b.x, b.y, b.z, radius, hex]); } // (a beam you keep up, such as a web line or an optic beam: your squad gets it ten times a second)
     _d.subVectors(b, a); const len = _d.length(); if (len < 1e-4) { this.mesh.visible = false; return this; }
@@ -74,7 +91,7 @@ const NO_BOLT = { busy: false, tag: null, o: {}, set() { return this; }, path() 
  */
 export class Bolt {
   constructor() {
-    this.mesh = new THREE.InstancedMesh(BEAM_GEO, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), BOLT_MAX * 2);
+    this.mesh = new THREE.InstancedMesh(BEAM_GEO, glowShade(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 0.7), BOLT_MAX * 2);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.renderOrder = 18; this.mesh.visible = false; this.mesh.count = 0;
     for (let i = 0; i < BOLT_MAX * 2; i++) this.mesh.setColorAt(i, _bc.setRGB(1, 1, 1));
     this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -140,6 +157,8 @@ export class Fx {
     this.spark = new Cloud(1400, true); this.smoke = new Cloud(500, false);
     this.group.add(this.spark.points, this.smoke.points);
     this.beams = []; for (let i = 0; i < 48; i++) { const b = new Beam(this); this.beams.push(b); this.group.add(b.mesh); }
+    // (0.27.4) fireballs: eight pooled spheres; an explosion blows one up from a white-hot point to its full size while it cools and fades
+    this.balls = []; for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(BALL_GEO, glowShade(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 0.85, false)); m.visible = false; m.frustumCulled = false; m.renderOrder = 17; m.userData = { t: 0, life: 0, r: 1, c: new THREE.Color() }; this.balls.push(m); this.group.add(m); }
     this.bolts = []; for (let i = 0; i < 22; i++) { const b = new Bolt(); this.bolts.push(b); this.group.add(b.mesh); }
     this.rings = []; for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(RING_GEO, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.visible = false; m.frustumCulled = false; this.group.add(m); this.rings.push({ m, t: 0, dur: 1, r: 1, on: false }); }
     // debris
@@ -191,7 +210,10 @@ export class Fx {
     const r = this.rings.find((q) => !q.on) || this.rings[0]; r.on = true; r.t = 0; r.dur = dur; r.r = maxR; r.m.visible = true; r.m.position.copy(p);
     r.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal); r.m.material.color.setHex(hex); r.m.scale.setScalar(0.1);
   }
+  /** A fireball at p that swells to `radius` over `life` seconds. */
+  fireball(p, radius = 4, hex = 0xffa040, life = 0.42) { let m = this.balls.find((q) => !q.visible); if (!m) { m = this.balls[0]; for (const q of this.balls) if (q.userData.t / q.userData.life > m.userData.t / m.userData.life) m = q; } const u = m.userData; u.t = 0; u.life = life; u.r = radius; u.c.setHex(hex); m.position.copy(p); m.scale.setScalar(radius * 0.2); m.visible = true; this.fireballs = (this.fireballs || 0) + 1; }
   explosion(p, radius = 4, hex = 0xffa040) {
+    this.fireball(p, radius * 0.75, hex);
     this.flash(p, 0xffe0a0, radius * 1.6, 0.22); this.burst(p, hex, 26, radius * 2.2, 0.12, 0.7); this.ring(p, Y, hex, radius * 1.2, 0.35);
     for (let i = 0; i < 7; i++) this.puff(p.x + (Math.random() - 0.5) * radius * 0.5, p.y + Math.random(), p.z + (Math.random() - 0.5) * radius * 0.5, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, 0x3a3440, radius * 0.5, 1.6, 2.4, 0.6);
     this.debrisAt(p, 0x777788, Math.min(14, 4 + radius * 2), radius * 1.6);
@@ -263,6 +285,7 @@ export class Fx {
   update(dt, headPos, viewportH) {
     this.spark.mat.uniforms.uScale.value = this.smoke.mat.uniforms.uScale.value = Math.max(200, viewportH * 0.5);
     this.clock += dt; this.spark.update(dt); this.smoke.update(dt);
+    for (const m of this.balls) { if (!m.visible) continue; const u = m.userData; u.t += dt; const k = u.t / u.life; if (k >= 1) { m.visible = false; continue; } const e = 1 - (1 - k) * (1 - k); m.scale.setScalar(u.r * (0.2 + 0.8 * e)); m.material.color.copy(u.c).lerp(_c.setRGB(1, 0.95, 0.8), Math.max(0, 0.7 - k * 1.6)).multiplyScalar(1 - 0.5 * k); m.material.opacity = Math.pow(1 - k, 1.4); }
     for (const b of this.beams) if (b.busy && b.fade > 0) { b.life -= dt; if (b.life <= 0) b.release(); else b.mesh.material.opacity = b.life / b.fade; }
     for (const b of this.bolts) if (b.busy) b.update(dt);
     for (const r of this.rings) if (r.on) { r.t += dt; const f = r.t / r.dur; if (f >= 1) { r.on = false; r.m.visible = false; continue; } r.m.scale.setScalar(Math.max(0.1, r.r * (1 - (1 - f) * (1 - f)))); r.m.material.opacity = 1 - f; }

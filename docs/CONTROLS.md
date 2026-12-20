@@ -92,6 +92,20 @@ Hand tracking (no controllers) also works: pinch = trigger, fist = grip, thumb +
 - **Thread Runner:** 3 web balls a second.
 - **Boss quests:** The Wall-Breaker (north-west) and The Hex Matron (north): the diamonds on the map. Watch the rings on the street and her orbs.
 
+### 0.27.5: what changed
+
+No new controls. In a squad, everyone now sees and fights the open world's roaming demons (before, only the squad leader did), and everyone sees what Gamma Breaker is holding.
+
+### 0.27.4: what changed
+
+- **Aetherion:** hold both grips and POINT your hands where you want to fly. Up to climb, down to dive. Your head no longer steers.
+- **Dealer:** slam an end of the staff into the ground. Straight down throws you straight up; a slam that lands moving forward throws you forward too. Harder is higher.
+- **Gamma Breaker:** put a hand on a car or on a piece of rubble and hold the GRIP (no trigger) to pick it up. Let go while swinging your arm to throw it. Slam the Earthquake after a long fall for a far bigger one; slam it in the air and it goes off when you land.
+- **Bastion Zero:** throws are nudged a little toward a demon you nearly aimed at. In God's Arsenal the storm strikes demons near you by itself.
+- **Redline:** the ultimate is one big beam along your line of sight.
+- **Civilians** walk the sidewalks. They can be knocked over; they are never hurt, and they run off down the sidewalk.
+- **New demon:** the Shuffler is slow and weak and only head-butts. Other demons have new attacks: watch for a ring on the ground (move out of it) and for a Gloomwing's eye turning white (it is about to dive).
+
 ### 0.27: what changed
 
 - **Aetherion:** while hovering (one grip), hold BOTH grips with no triggers to fly where you look (up to 17 m/s). Look up to climb, down to descend. One grip is still the hover. The tank is half as big again.

@@ -28,8 +28,11 @@ const C = {
   strikeSpeed: 2.6, strikeDir: 1.4, strikeCd: 0.45, strikeDmg: 40, strikeRange: 2.4, strikeCone: 55, // Shield Strike
   guardDrain: 4, // Shield Guard (energy per second)
   rushFwd: 2.4, rushCd: 3, rushCost: 15, rushSpeed: 20, rushTime: 0.38, rushDmg: 45, // Shield Rush
-  charge: 1.1, spread: 0.35, outSpeed: 1.2, standDmg: 120, standR: 9, // Last Stand (now the opening burst of God's Arsenal)
-  arsenal: 14, waveSpeed: 2.6, waveCd: 0.8, waveDmg: 75, waveRange: 14, waveCone: 48, slamSpeed: 1.5, slamCd: 1.6, slamDmg: 100, slamR: 10, // Thunder Wave, Storm Breaker
+  charge: 1.1, spread: 0.35, outSpeed: 1.2, standDmg: 120, standR: 14, // Last Stand (now the opening burst of God's Arsenal)
+  // (0.27.4: the lightning reaches much further: Thunder Wave 14 -> 24 m and wider, Storm Breaker 10 -> 16 m, the opening burst 9 -> 14 m, and the
+  // storm itself now strikes: every stormEvery seconds a bolt from the sky hits the nearest demon within stormR that you could see)
+  arsenal: 14, waveSpeed: 2.6, waveCd: 0.8, waveDmg: 75, waveRange: 24, waveCone: 56, slamSpeed: 1.5, slamCd: 1.6, slamDmg: 100, slamR: 16, stormR: 30, stormEvery: 1.1, stormDmg: 70, // Thunder Wave, Storm Breaker, the storm
+  assistCone: 14, assistMax: 5, steerCone: 10, steerRate: 14, steerRange: 28, // Shield Throw aim assist (0.27.4), in degrees and degrees a second: a small nudge, never a lock
   divine: 0.5, divineR: 1.15, boltMul: 3, boltRange: 60, // Divine Protection
   throwBack: 0.12, throwSpeed: 2, throwFull: 3.4, // Shield Throw (0.24): pull the arm back this far (m), then let go of the grip with the hand moving forward at least this fast (m/s); throwFull = a full-strength throw
 };
@@ -91,7 +94,7 @@ export class Bastion extends KitHero {
     if (this.shieldCharge >= 100 && Math.random() < 0.3 && this.shieldMesh.visible) { this.shieldMesh.getWorldPosition(_c); g.fx.sparkAt(_c.x, _c.y, _c.z, (Math.random() - 0.5), Math.random(), (Math.random() - 0.5), this.pal.glow, 0.05, 0.3, 0, 1); }
     if (!shield) return;
     // the shield face is a real blocker: any enemy shot that crosses it bounces back
-    this.shieldMesh.updateMatrixWorld(true); const c = this.shieldMesh.getWorldPosition(_c); const n = _n.set(-1, 0, 0).applyQuaternion(this.shieldMesh.getWorldQuaternion(_q)); const div = this.arsenalT > 0, r = div ? C.divineR : this.blocking ? 0.85 : SHIELD_AT.r + 0.06;
+    this.shieldMesh.updateMatrixWorld(true); const c = this.shieldMesh.getWorldPosition(_c); const n = _n.set(-1, 0, 0).applyQuaternion(this.shieldMesh.getWorldQuaternion(_q)); const div = this.arsenalT > 0, r = div ? C.divineR : this.blocking ? 0.85 : SHIELD_AT.r + 0.08;
     g.projectiles.near(c, r + 3, 'e', (s) => {
       // (0.20: the shield catches a shot up to a frame's flight ahead of its face, at least 0.3 m. Before, with the shield held close to the chest, the shot reached your body's own hit sphere first and the block never happened)
       const d0 = _a.copy(s.prev).sub(c).dot(n), d1 = _b.copy(s.p).sub(c).dot(n), lead = Math.max(0.3, -s.v.dot(n) / 60); if (!(d0 > -0.05 && d1 < 0.15 + lead && s.v.dot(n) < 0)) return;
@@ -111,7 +114,11 @@ export class Bastion extends KitHero {
   }
   /** God's Arsenal running: the hammer hand's trigger turns a swing into Thunder Wave and a slam on the ground into Storm Breaker. */
   arsenalTick(dt, all4) {
-    const g = this.g, P = g.player; this.arsenalT -= dt; this.waveCd -= dt; this.slamCd -= dt;
+    const g = this.g, P = g.player; this.arsenalT -= dt; this.waveCd -= dt; this.slamCd -= dt; this.stormT = (this.stormT ?? 0.6) - dt;
+    if (this.stormT <= 0 && this.arsenalT > 0) { const SR = C.stormR + 4 * this.mod('storm'); this.stormT = C.stormEvery / (1 + 0.12 * this.mod('storm')); let best = null, bd = SR; // the storm strikes the nearest demon in reach that no wall hides
+      g.enemies.inRadius(P.c, SR, (e, d) => { if (!e.passive && d < bd && g.collision.clear(g.rig.head.x, g.rig.head.y, g.rig.head.z, e.pos.x, e.pos.y, e.pos.z)) { best = e; bd = d; } }, false);
+      if (best) { const at = best.pos.clone(); g.fx.bolt(_c.copy(at).setY(at.y + 34), at, { r: 0.07, hex: 0xffffff, jag: 0.45, seg: 12, branches: 2, life: 0.3 }); g.fx.bolt(_c.copy(at).setY(at.y + 34), at, { r: 0.16, hex: LHEX, jag: 0.45, seg: 12, life: 0.22, alpha: 0.5 }); g.fx.flash(at, 0xffffff, 3.2, 0.14); g.fx.ring(_c.copy(at).setY(at.y - best.radius * 0.8), _a.set(0, 1, 0), LHEX, 3, 0.35);
+        g.sfx.play('thunder', at, 0.7, 1.25); strike(this, best, C.stormDmg * this.pow(this.ult), at, el('lightning'), { knock: _a.set(0, 4, 0) }); if (best.alive) best.stunFor(0.5); this.storms = (this.storms || 0) + 1; } }
     if (this.arsenalT <= 0) { this.arsenalT = 0; this.hammer.visible = false; g.hud && g.hud.toast('The arsenal fades', this.pal.glow, 1); g.sfx.play('deny', null, 0.25, 0.6); return; }
     const h = g.input.hands[HM], w = g.rig.hands[HM], c = P.contacts && P.contacts[HM], touch = !!(c && c.touch); this.hammer.visible = w.present;
     if (w.present && h.triggerHeld && !all4 && !P.dead) {
@@ -127,7 +134,7 @@ export class Bastion extends KitHero {
     const g = this.g, w = g.rig.hands[HM]; this.waveCd = C.waveCd; const o = _o.copy(w.pos), dir = _d.copy(g.rig.headDir); dir.y *= 0.4; dir.normalize(); const E = el('lightning'), pw = C.waveDmg * this.pow(this.ult); let n = 0;
     inCone(g, o, dir, C.waveRange, C.waveCone, (e, d) => { strike(this, e, pw * (1 - 0.4 * Math.min(1, d / C.waveRange)), e.pos, E, { knock: _a.copy(dir).multiplyScalar(11).setY(4) }); if (e.alive) e.stunFor(0.6); g.fx.bolt(o, e.pos, { r: 0.03, hex: LHEX, jag: 0.15, seg: 9, branches: 1, life: 0.25 }); n++; });
     _n.set(-dir.z, 0, dir.x); for (let k = -2; k <= 2; k++) g.fx.bolt(o, _c.copy(o).addScaledVector(dir, C.waveRange * 0.8).addScaledVector(_n, k * C.waveRange * 0.42), { r: 0.022, hex: k ? LHEX : 0xffffff, jag: 0.2, seg: 10, life: 0.22 });
-    for (const q of [1.5, 4, 7.5]) g.fx.ring(_c.copy(o).addScaledVector(dir, q), dir, LHEX, 1 + q * 0.7, 0.3);
+    for (const q of [1.5, 4, 7.5, 12, 17]) g.fx.ring(_c.copy(o).addScaledVector(dir, q), dir, q > 10 ? 0xffffff : LHEX, 1 + q * 0.7, 0.3 + q * 0.012);
     g.fx.flash(o, LHEX, 2, 0.12); g.sfx.play('thunder', o, 0.8, 1.3); g.sfx.play('zap', o, 0.8, 0.8); g.input.pulse(HM, 1, 110); g.player.shake = Math.max(g.player.shake, 0.4); this.waves++; this.lastWave = n;
   }
   /** Storm Breaker: slam the hammer onto the ground and a ring of lightning rolls outward from it. */
@@ -136,7 +143,8 @@ export class Bastion extends KitHero {
     groundShock(this, at, C.slamR, C.slamDmg * this.pow(this.ult), { el: el('lightning'), up: 8, out: 13, stun: 1, chunks: 5, hex: LHEX, dust: 0xcfe6ff });
     g.fx.bolt(_c.copy(at).setY(at.y + 30), at, { r: 0.06, hex: 0xffffff, jag: 0.5, seg: 12, branches: 2, life: 0.3 });
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.random() * 0.3; g.fx.bolt(_c.copy(at).setY(at.y + 0.25), _a.set(at.x + Math.cos(a) * C.slamR, at.y + 0.25, at.z + Math.sin(a) * C.slamR), { r: 0.025, hex: LHEX, jag: 0.25, seg: 9, life: 0.3 }); }
-    g.fx.ring(_c.copy(at).setY(at.y + 0.1), _a.set(0, 1, 0), 0xffffff, C.slamR * 1.3, 0.55);
+    g.fx.ring(_c.copy(at).setY(at.y + 0.1), _a.set(0, 1, 0), 0xffffff, C.slamR * 1.3, 0.55); g.fx.ring(_c, _a, LHEX, C.slamR, 0.4); g.fx.flash(at, 0xffffff, 6, 0.2);
+    g.enemies.inRadius(at, C.slamR, (e) => { if (!e.passive) g.fx.bolt(_c.copy(e.pos).setY(e.pos.y + 26), e.pos, { r: 0.04, hex: 0xffffff, jag: 0.4, seg: 10, branches: 1, life: 0.28 }); }, false);
     g.sfx.play('thunder', at, 1, 0.9); g.input.pulse(HM, 1, 160); P.shake = Math.max(P.shake, 0.8); this.slams++;
   }
   /**
@@ -154,7 +162,15 @@ export class Bastion extends KitHero {
     const K = this.cock; this.cock = null; if (!K || !K.back || h.gripHeld || h.triggerHeld || K.sp < C.throwSpeed || !this.basic.inHand) return;
     const a = this.specials[0]; if (!this.tryUse(a.key, a.cd ?? 7, a.cost ?? 20)) return;
     const power = clamp(K.sp / C.throwFull, 0.75, 1.4); this.blocking = false;
-    if (this.basic.launch({ dir: K.v, bounces: a.bounces || 5, dmg: a.dmg, mul: this.consumeShieldCharge(), power })) { this.throws++; this.lastThrow = { sp: +K.sp.toFixed(2), power: +power.toFixed(2), dir: K.v.clone().normalize().toArray().map((x) => +x.toFixed(2)) }; }
+    this.nudge(K.v);
+    if (this.basic.launch({ dir: K.v, noAim: true, steer: { cone: C.steerCone, rate: C.steerRate * Math.PI / 180, range: C.steerRange }, bounces: (a.bounces || 5) + this.mod('bounces'), dmg: a.dmg, mul: this.consumeShieldCharge(), power })) { this.throws++; this.lastThrow = { sp: +K.sp.toFixed(2), power: +power.toFixed(2), dir: K.v.clone().normalize().toArray().map((x) => +x.toFixed(2)) }; }
+  }
+  /** 0.27.4, a little help with the throw: if a demon is within assistCone degrees of the way the hand was going, the throw is turned toward it by
+   *  at most assistMax degrees. The arm still decides where it goes; a throw that is well off still misses. */
+  nudge(v) {
+    const g = this.g, sp = v.length(); if (sp < 1e-3) return; const d = _d.copy(v).multiplyScalar(1 / sp), e = this.pickEnemy(g.rig.hands[SH].pos, d, 60, C.assistCone, false); this.lastNudge = 0; if (!e) return;
+    const to = _a.copy(e.pos).sub(g.rig.hands[SH].pos).normalize(), ang = Math.acos(clamp(d.dot(to), -1, 1)); if (ang < 1e-4) return;
+    const t = Math.min(1, (C.assistMax * Math.PI / 180) / ang); d.lerp(to, t).normalize(); v.copy(d).multiplyScalar(sp); this.lastNudge = +(Math.min(ang, C.assistMax * Math.PI / 180) * 180 / Math.PI).toFixed(1); this.nudges = (this.nudges || 0) + 1;
   }
   /** Where the shield face is and which way it faces (out of the forearm). */
   shieldAt(out) { this.shieldMesh.updateMatrixWorld(true); return this.shieldMesh.getWorldPosition(out); }
@@ -196,7 +212,7 @@ export class Bastion extends KitHero {
     g.fx.flash(P.c, this.pal.glow, 4, 0.35); g.fx.burst(P.c, this.pal.glow, 40, 9, 0.09, 0.6);
     this.live.push(ULTS.fortress(this, { dur: 4, radius: 8 })); // the dome that throws enemy shots back (and shields you inside it). 0.20: 4 s (was 8), the opening of God's Arsenal; after it Divine Protection is your cover
     g.sfx.play('ult', null, 1); g.input.pulse(0, 1, 250); g.input.pulse(1, 1, 250); P.shake = Math.max(P.shake, 0.6); this.stands++;
-    this.arsenalT = C.arsenal; this.waveCd = 0.3; this.slamCd = 0.3; this.hammer.visible = true; g.fx.bolt(_a.copy(P.c).setY(P.c.y + 30), g.rig.hands[HM].pos, { r: 0.05, hex: 0xffffff, jag: 0.5, seg: 12, branches: 2, life: 0.35 }); g.sfx.play('thunder', null, 0.9, 1.1); // the hammer arrives on a bolt
+    this.arsenalT = C.arsenal + this.mod('arsenal'); this.waveCd = 0.3; this.slamCd = 0.3; this.hammer.visible = true; g.fx.bolt(_a.copy(P.c).setY(P.c.y + 30), g.rig.hands[HM].pos, { r: 0.05, hex: 0xffffff, jag: 0.5, seg: 12, branches: 2, life: 0.35 }); g.sfx.play('thunder', null, 0.9, 1.1); // the hammer arrives on a bolt
     g.hud && g.hud.toast("GOD'S ARSENAL", this.pal.glow, 1.6);
   }
   onDamage(d, src) { d = super.onDamage(d, src); if (this.arsenalT > 0) d *= C.divine; if (this.inFortress) d *= 1 - this.inFortress; if (this.blocking) { this.blocked(d * 0.75); d *= 0.25; } return d; }

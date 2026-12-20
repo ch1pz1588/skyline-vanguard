@@ -60,7 +60,7 @@ export class Razorback extends KitHero {
   clawHit() { this.momentum = Math.min(C.momentumMax, this.momentum + 1); this.momT = C.momentumHold; }
   onMelee(e, i, sp) { super.onMelee && super.onMelee(e, i, sp); this.clawHit(); }
   /** Healing Factor: damage he deals comes back as a little health. A bank that refills at healRate a second caps it, so a crowd cannot make him unkillable. */
-  onHit(e, dealt, src) { super.onHit(e, dealt, src); const P = this.g.player; if (P.dead || P.hp >= P.maxHp) return; const h = Math.min(dealt * C.healK, this.bank, P.maxHp - P.hp); if (h > 0) { this.bank -= h; P.heal(h); this.healed += h; } }
+  onHit(e, dealt, src) { super.onHit(e, dealt, src); const P = this.g.player; if (P.dead || P.hp >= P.maxHp) return; const h = Math.min(dealt * C.healK * (1 + this.mod('heal')), this.bank, P.maxHp - P.hp); if (h > 0) { this.bank -= h; P.heal(h); this.healed += h; } }
   tick(dt) {
     super.tick(dt); const g = this.g, P = g.player, inp = g.input; this.pounceCd -= dt; this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
     this.momT -= dt; if (this.momT <= 0 && this.momentum > 0) { this.momentum--; this.momT = 0.6; }
@@ -107,8 +107,8 @@ export class Razorback extends KitHero {
     this.pulled[i] = false; this.ref[i] = null; this.startPounce(i);
   }
   startPounce(i) {
-    const g = this.g, P = g.player, w = g.rig.hands[i]; this.pounceCd = C.pounceCd; P.energy -= C.pounceCost;
-    const dir = _d.copy(w.rel).normalize(); const e = this.pickEnemy(g.rig.head, _a.copy(dir).lerp(g.rig.headDir, 0.4).normalize(), C.pounceRange, 25, false);
+    const g = this.g, P = g.player, w = g.rig.hands[i]; this.pounceCd = C.pounceCd / (1 + 0.1 * this.mod('leap')); P.energy -= C.pounceCost;
+    const dir = _d.copy(w.rel).normalize(); const e = this.pickEnemy(g.rig.head, _a.copy(dir).lerp(g.rig.headDir, 0.4).normalize(), C.pounceRange + 4 * this.mod('leap'), 25, false);
     this.pounce = { e, t: 0, dir: dir.clone(), hit: false, hand: i };
     P.clearContacts(); g.sfx.play('roar', null, 0.35, 1.5); g.sfx.play('whoosh', null, 0.9, 1.1); g.fx.ring(P.c, dir, this.pal.glow, 1.2, 0.25); g.input.pulse(i, 1, 90); this.pounces++;
   }

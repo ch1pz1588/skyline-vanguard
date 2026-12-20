@@ -193,14 +193,15 @@ function addHand(B, spec, side, toMesh, wristBone, newBone, shift = V()) {
       if (j === 2 && claw) { // a long hooked bone claw: a thick root growing out of the fingertip and a thinner point bent in towards the palm
         const flip = new THREE.Quaternion().setFromAxisAngle(Xax, Math.PI), q1 = new THREE.Quaternion().setFromAxisAngle(Zax, -s * 0.25).multiply(flip), q2 = new THREE.Quaternion().setFromAxisAngle(Zax, -s * 0.85).multiply(flip);
         // (0.27.3: nearly twice as long and half as wide again: 15 cm of claw beyond each fingertip)
-        B.add(G.cone, bi, 0xf2e8cf, { m: at(M(V(0.004 * s, y - L - 0.055, fz), q1, V(0.019, 0.125, 0.0145))) }); B.add(G.cone, bi, 0xfff6e2, { m: at(M(V(-0.029 * s, y - L - 0.131, fz), q2, V(0.0125, 0.075, 0.0105))) });
+        // (0.27.4: a third bigger again: 19.5 cm of claw beyond each fingertip, and thicker)
+        B.add(G.cone, bi, 0xf2e8cf, { m: at(M(V(0.005 * s, y - L - 0.0715, fz), q1, V(0.0235, 0.1625, 0.018))) }); B.add(G.cone, bi, 0xfff6e2, { m: at(M(V(-0.038 * s, y - L - 0.170, fz), q2, V(0.016, 0.0975, 0.0135))) });
       }
       if (j === 2 && spec.style === 'stone') B.add(G.gem, bi, spec.trim, { m: at(ell(V(0.008 * s, y - L * 0.5, fz), r * 0.8, L * 0.55, r * 0.95)) });
       if (j === 2 && monkey) B.add(G.sphere, bi, shade(spec.skin, 0.7), { m: at(ell(V(0.01 * s, y - L * 0.6, fz), 0.0045, 0.008, 0.007)) }); // nails
       y -= L; par = bi;
     }
     bones.push(fb); const L2 = f.L[2] * k, r2 = f.r * RF * k * 0.86;
-    tips.push(claw ? { off: V(-0.05 * s, -L2 - 0.15, 0), r: 0.006 } : { off: V(0, -L2 - r2 * 0.1, 0), r: r2 });
+    tips.push(claw ? { off: V(-0.065 * s, -L2 - 0.195, 0), r: 0.006 } : { off: V(0, -L2 - r2 * 0.1, 0), r: r2 });
   }
   // glove styles (rigid on the palm)
   const st = spec.style;
@@ -892,7 +893,9 @@ export const SHIELD_AT = { x: -0.072, y: 0.13, r: 0.24 };
 export function buildShield(spec) {
   // (from the player's drawing: a long four-cornered kite, a red border, a blue field and a white diamond in the middle)
   const B = new Builder(), r = SHIELD_AT.r, f = spec.suit, rim = spec.trim, g = spec.glow, face = qZ(Math.PI / 2); // cylinder axis Y -> X
-  const kite = (k, th, x, col, o) => B.add(new THREE.CylinderGeometry(r * k, r * k, th, 4, 1, false), 0, col, { ...o, m: M(V(x, 0, 0), face, V(1.45, 1, 1.02)) });
+  // (0.27.4: the same long kite, rounded: its four straight edges bow outward and its corners are soft. The points stay where they were)
+  const RND = 1.55, kiteGeo = (rad, th) => { const q = new THREE.CylinderGeometry(rad, rad, th, 32, 1, false), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), l = Math.hypot(x, z); if (l < 1e-6) continue; const c = Math.abs(x / l), s2 = Math.abs(z / l), f = 1 / Math.pow(Math.pow(c, RND) + Math.pow(s2, RND), 1 / RND); p.setX(i, x * f); p.setZ(i, z * f); } q.computeVertexNormals(); return q; };
+  const kite = (k, th, x, col, o) => B.add(kiteGeo(r * k, th), 0, col, { ...o, m: M(V(x, 0, 0), face, V(1.45, 1, 1.02)) });
   kite(1.05, 0.03, 0, rim); kite(0.82, 0.022, -0.02, 0x16171c); kite(0.72, 0.022, -0.026, 0x3c5cc0); kite(0.34, 0.02, -0.034, g, { glow: 0.9 });
   B.add(G.palm, 0, shade(rim, 0.7), { m: M(V(0.024, 0, 0), null, V(0.02, 0.06, 0.12)) }); // arm strap
   const m = propMesh(B); m.name = 'shield'; return m;

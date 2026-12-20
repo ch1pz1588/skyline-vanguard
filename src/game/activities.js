@@ -44,12 +44,12 @@ export class Activities {
   update(dt) {
     const g = this.g; if (g.mode !== 'world') { this.hidePanel(); return; } const head = g.rig.head, t = g.time;
     if (g.missions.state !== 'guest') g.enemies.auth = this.host();
-    // givers: bob the "!", find the nearest one within reach
+    // givers: bob the "!", find the nearest one within reach (0.27.4: one further off than 180 m is a few pixels: not drawn)
     let best = null, bd = 4.2;
     for (const gv of this.givers) {
       const active = g.missions.active && g.missions.active.id === gv.m.id; gv.sp.material = active ? this.busyMat : this.bang; gv.sp.position.y = (gv.m.hidden ? 9.5 : 2.05) + Math.sin(t * 2.4 + gv.x) * 0.08;
       if (gv.grp.userData.sigil) gv.grp.userData.sigil.rotation.z = t * 0.6;
-      const d = Math.hypot(head.x - gv.x, head.z - gv.z), reach = gv.m.hidden ? 16 : bd; if (d < reach && Math.abs(head.y - gv.y) < 6 && (!best || d < best.d)) best = { gv, d };
+      const d = Math.hypot(head.x - gv.x, head.z - gv.z), reach = gv.m.hidden ? 16 : bd; gv.grp.visible = d < 180; if (d < reach && Math.abs(head.y - gv.y) < 6 && (!best || d < best.d)) best = { gv, d };
     }
     if (g.menuOpen) best = null;
     if ((best && best.gv) !== this.near) { this.near = best ? best.gv : null; if (this.near) this.showPanel(this.near); else this.hidePanel(); }

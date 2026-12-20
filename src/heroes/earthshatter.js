@@ -10,6 +10,7 @@
 //                                                            With the rage meter full the clap is far stronger and spends the rage
 //   The armed all-four slam is now Gamma Overload: the Worldbreaker slam opens it, then for 14 s he is bigger, glows gamma green,
 //   takes less damage and hits harder, and harder still the longer he keeps fighting.
+import { clamp } from '../core/util.js';
 import * as THREE from 'three';
 import { KitHero } from './kithero.js';
 import { el } from './abilities.js';
@@ -20,7 +21,13 @@ const _a = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3
 const C = {
   punchSpeed: 2.6, punchFwd: 1.6, punchCd: 0.6, punchDmg: 42, punchRange: 6, punchCone: 32, // Seismic Punch
   poundSpeed: 1.5, poundCd: 2.2, poundCost: 12, poundDmg: 70, poundR: 6, // Ground Pound
-  charge: 1.0, slamSpeed: 2.0, raised: -0.08, quakeDmg: 60, quakeDmgK: 90, quakeR: 9, quakeRK: 4, quakeCd: 6, quakeCost: 28, // Earthquake Charge
+  charge: 1.0, slamSpeed: 2.0, raised: -0.08, quakeDmg: 95, quakeDmgK: 135, quakeR: 15, quakeRK: 6, quakeCd: 6, quakeCost: 28,
+  // 0.27.4: the quake is bigger (it was 9 to 13 m and 60 to 150 damage) and grows with the height he fell before it: nothing extra under fallMin
+  // metres, up to fallR more radius and fallDmg more damage (as fractions) at fallMax metres or more. Slam in the air and it goes off when he lands
+  fallMin: 5, fallMax: 45, fallR: 0.9, fallDmg: 1.2, fallWindow: 1.2,
+  // 0.27.4, picking up and throwing: a grip alone (no trigger) with the hand within grabReach (of his own metres) of a car or a piece of rubble picks it
+  // up; letting go throws it the way the hand is moving, at tossK times the hand's speed (between tossLo and tossHi m/s); slower than tossMin just drops it
+  grabReach: 0.75, tossMin: 2.5, tossK: 1.5, tossLo: 9, tossHi: 44, // Earthquake Charge
   together: 0.3, worldDmg: 240, worldR: 22, // Worldbreaker (now the opening slam of Gamma Overload, at overSlam of this damage)
   clapApart: 0.42, clapDist: 0.2, clapSpeed: 1.4, clapCd: 3.5, clapCost: 18, clapDmg: 95, clapRange: 17, clapCone: 36, clapRage: 1.6, // Gamma Clap
   overload: 14, overSlam: 0.6, overDmg: 0.3, overRamp: 0.05, overMax: 0.9, overArmor: 0.2, // Gamma Overload
@@ -28,6 +35,7 @@ const C = {
 const AURA = new THREE.IcosahedronGeometry(0.1, 1);
 const GAMMA = 0x5dff6a, RAD = Math.PI / 180, YUP = new THREE.Vector3(0, 1, 0);
 
+const _o2 = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 export class Earthshatter extends KitHero {
   constructor(g, id) {
     super(g, id); this.punchCd = [0, 0]; this.poundCd = 0; this.quakeCd = 0; this.four = new FourCharge(this, C.charge); this.raised = false; this.reticle = null;
@@ -63,7 +71,7 @@ export class Earthshatter extends KitHero {
   handPose(i) { const h = this.g.input.hands[i]; return h.triggerHeld || h.gripHeld ? 'fist' : super.handPose(i); }
   meleeMul(i) { return (this.def.basic.melee || 2) * (this.g.input.hands[i].triggerHeld ? 1.35 : 1) * (this.pimpl && this.pimpl.melee ? this.pimpl.melee(this, this.pstate) : 1); }
   tick(dt) {
-    super.tick(dt); const g = this.g, P = g.player; this.poundCd -= dt; this.quakeCd -= dt; this.clapCd -= dt; crackTick(dt); this.overloadTick(dt);
+    super.tick(dt); const g = this.g, P = g.player; this.poundCd -= dt; this.quakeCd -= dt; this.clapCd -= dt; crackTick(dt); this.overloadTick(dt); this.fallTick(); this.carryTick(dt);
     { const s = this.bodySize(); for (const gl of this.gloves) gl.scale.setScalar(s); if (this.arms) this.arms.scale = s; }
     this.four.update(dt, false); const all4 = this.four.held; // (no warning: the same charge also powers the Earthquake)
     if (all4) { this.quakeGesture(); this.clapArmed = false; this.closing = false; } else { this.raised = false; this.clapGesture(); }
@@ -130,12 +138,41 @@ export class Earthshatter extends KitHero {
     if (L.pos.y > rig.head.y + C.raised && R.pos.y > rig.head.y + C.raised) this.raised = true;
     if (!(-L.rel.y > C.slamSpeed && -R.rel.y > C.slamSpeed)) return; // both fists coming down hard
     if (this.four.armed && L.pos.distanceTo(R.pos) / (g.rig.size || 1) < C.together) { this.worldbreaker(); return; }
-    if (this.raised && this.quakeCd <= 0 && P.energy >= C.quakeCost) this.earthquake(this.four.k);
+    if (!(this.raised && this.quakeCd <= 0 && P.energy >= C.quakeCost)) return;
+    const air = !(P.grounded || P.planted) && P.c.y - groundAt(g, P.c, _o).y > 4 * (rig.size || 1); // well off the ground: it waits for the landing
+    if (air) { if (this.pendingQuake == null) { this.pendingQuake = this.four.k; this.raised = false; g.hud && g.hud.toast('QUAKE ON LANDING', 0x9dff5a, 0.8); g.sfx.play('charge', null, 0.5, 0.7); } } else this.earthquake(this.four.k);
+  }
+  /** 0.27.4: pick up a car or a piece of rubble with a grip, carry it in that hand, let go to throw it. */
+  carryTick(dt) {
+    const g = this.g, P = g.player, D = g.destruct, sz = g.rig.size || 1; if (!D) return; const held = this.held || (this.held = [null, null]), was = this.gripWas || (this.gripWas = [false, false]);
+    for (let i = 0; i < 2; i++) {
+      const h = g.input.hands[i], w = g.rig.hands[i], grip = w.present && h.gripHeld && !P.dead, m = held[i];
+      if (m) {
+        const I = m.userData.info; m.position.copy(w.pos).addScaledVector(w.dir, I.r * 1.15 + 0.2 * sz).addScaledVector(w.up, I.kind === 'car' ? 0.3 : 0.1); m.quaternion.copy(w.quat); // (out in front of the fist, so it does not fill his view)
+        if (!grip) { held[i] = null; const sp = w.rel.length(), v = _o2.copy(w.rel); if (sp > C.tossMin * sz * 0.5) v.multiplyScalar(clamp(sp * C.tossK, C.tossLo, C.tossHi) / sp).add(P.vel); else v.set(0, 0, 0).add(P.vel);
+          D.toss(m, m.position, v, (p, info) => this.tossHit(p, info)); this.tosses = (this.tosses || 0) + 1; this.lastToss = { sp: +v.length().toFixed(1), kind: I.kind }; g.sfx.play('whoosh', w.pos, 0.9, 0.6); g.input.pulse(i, 0.8, 90); }
+      } else if (grip && !was[i] && !h.triggerHeld && !this.four.held) {
+        const b = D.grabbable(w.pos, C.grabReach * sz, g.rig.head);
+        if (b) { const mesh = D.take(b, true, i); g.scene.add(mesh); held[i] = mesh; this.grabs = (this.grabs || 0) + 1; g.sfx.play('stomp', w.pos, 0.6, 1.3); g.input.pulse(i, 1, 120); g.hud && g.hud.toast(b.type === 'car' ? 'GOT A CAR' : 'GOT A ROCK', 0x9dff5a, 0.7); }
+      }
+      was[i] = grip;
+    }
+  }
+  /** Where a thrown car or rock landed: everything near it is hit (cars and buildings included). */
+  tossHit(p, I) { const g = this.g, E = el('earth'), R = I.blast; this.tossHits = 0; g.enemies.inRadius(p, R, (e, d) => { if (strike(this, e, I.dmg * (1 + this.mod('toss')) * this.pow({ slot: 0 }) * (1 - 0.5 * d / R), p, E, { knock: _o2.copy(e.pos).sub(p).setY(0).normalize().multiplyScalar(10).setY(6) }) > 0) this.tossHits++; if (e.alive && !e.passive) e.stunFor(0.6); }); this.lastTossHit = { n: this.tossHits, x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1) }; }
+  dropAll() { const D = this.g.destruct; if (!this.held || !D) return; for (let i = 0; i < 2; i++) if (this.held[i]) { D.toss(this.held[i], this.held[i].position, _o2.set(0, 0, 0)); this.held[i] = null; } }
+  /** How far he has fallen: the highest point since he last stood on something, less where he landed. */
+  fallTick() {
+    const g = this.g, P = g.player, down = P.grounded || P.planted;
+    if (!down) { this.peakY = Math.max(this.peakY ?? P.c.y, P.c.y); return; }
+    if (this.peakY != null) { this.lastFall = Math.max(0, this.peakY - P.c.y); this.lastFallT = g.time; this.peakY = null; if (this.pendingQuake != null) { const k = this.pendingQuake; this.pendingQuake = null; if (this.quakeCd <= 0 && P.energy >= C.quakeCost) this.earthquake(k); } }
   }
   earthquake(k) {
     const g = this.g, P = g.player; this.quakeCd = C.quakeCd; P.energy -= C.quakeCost; this.raised = false; this.four.k = 0; this.noLeapT = g.time + 0.8;
-    const c = groundAt(g, P.c, _o), r = C.quakeR + C.quakeRK * k;
-    groundShock(this, c, r, (C.quakeDmg + C.quakeDmgK * k) * this.pow({ slot: 3 }), { el: el('earth'), up: 8 + 4 * k, out: 9, stun: 0.8, chunks: 8, vol: 1.2, pitch: 0.7 });
+    const fall = g.time - (this.lastFallT ?? -9) < C.fallWindow ? this.lastFall || 0 : 0, k2 = clamp((fall - C.fallMin) / (C.fallMax - C.fallMin), 0, 1); this.lastFallT = -9;
+    const c = groundAt(g, P.c, _o), fk = k2 * (1 + this.mod('fall')), r = (C.quakeR + C.quakeRK * k) * (1 + C.fallR * fk), dmg = (C.quakeDmg + C.quakeDmgK * k) * (1 + C.fallDmg * fk) * this.pow({ slot: 3 }); this.lastQuake = { r: +r.toFixed(1), dmg: +dmg.toFixed(0), fall: +fall.toFixed(1), k2: +k2.toFixed(2) };
+    groundShock(this, c, r, dmg, { el: el('earth'), up: 8 + 4 * k + 6 * k2, out: 9 + 8 * k2, stun: 0.8 + 0.8 * k2, chunks: 8 + Math.round(10 * k2), vol: 1.2, pitch: 0.7 - 0.2 * k2 });
+    if (k2 > 0.05) { g.fx.ring(_o2.copy(c).setY(c.y + 0.15), _up, 0xffffff, r, 0.6); g.fx.ring(_o2, _up, this.pal.glow, r * 0.66, 0.45); g.fx.flash(c, this.pal.glow, 4 + 8 * k2, 0.25); g.hud && g.hud.toast(`${Math.round(fall)} m FALL`, 0xffffff, 1); }
     groundCrack(g, c, r * 0.4); this.waves.push({ c: c.clone(), r: r * 1.3, t: 0.25, hex: this.pal.glow });
     P.shake = Math.max(P.shake, 1); g.input.pulse(0, 1, 200); g.input.pulse(1, 1, 200); g.hud && g.hud.toast('EARTHQUAKE', 0x9dff5a, 1); this.quakes++;
   }
@@ -146,11 +183,11 @@ export class Earthshatter extends KitHero {
     const c = groundAt(g, P.c, _o), R = C.worldR;
     groundShock(this, c, R, C.worldDmg * C.overSlam * this.pow(this.ult), { el: el('earth'), up: 14, out: 16, stun: 1.5, chunks: 14, vol: 1.5, pitch: 0.55, hex: GAMMA });
     // ...and the slam opens Gamma Overload: bigger hands and arms (the game's 'big' buff), gamma green, less damage taken, more dealt (climbing: overloadTick)
-    this.overloadT = C.overload; this.overFight = 0; this.buffs = this.buffs.filter((b) => !b.overload); this.addBuff({ overload: true, big: true, dur: this.overloadT, dmg: C.overDmg, armor: C.overArmor, hex: GAMMA }); this.overloads++;
+    this.overloadT = C.overload + this.mod('overload'); this.overFight = 0; this.buffs = this.buffs.filter((b) => !b.overload); this.addBuff({ overload: true, big: true, dur: this.overloadT, dmg: C.overDmg, armor: C.overArmor, hex: GAMMA }); this.overloads++;
     groundCrack(g, c, 6); for (const [t, f] of [[0.2, 0.55], [0.4, 0.8], [0.6, 1.1]]) this.waves.push({ c: c.clone(), r: R * f, t, hex: f > 1 ? 0xffffff : GAMMA });
     g.fx.flash(_a.copy(c).setY(c.y + 0.5), GAMMA, 5, 0.3); g.slowmo && g.slowmo(0.5, 0.4); P.shake = Math.max(P.shake, 1.6);
     g.sfx.play('ult', null, 1); g.input.pulse(0, 1, 300); g.input.pulse(1, 1, 300); g.hud && g.hud.toast('GAMMA OVERLOAD', GAMMA, 1.4); this.worldbreakers++;
   }
   landingBlast(L, a) { super.landingBlast(L, a); if (L.huge) { const g = this.g; g.fx.flash(g.player.c, 0x9dff5a, 4, 0.3); g.player.shake = Math.max(g.player.shake, 1.4); g.input.pulse(0, 1, 300); g.input.pulse(1, 1, 300); } }
-  cleanup() { super.cleanup(); this.four.reset(); this.raised = false; this.waves.length = 0; this.overloadT = 0; for (const a of this.auras) a.visible = false; this.clapArmed = false; this.closing = false; clearCracks(); if (this.reticle) this.reticle.update(false); }
+  cleanup() { super.cleanup(); this.dropAll(); this.pendingQuake = null; this.peakY = null; this.four.reset(); this.raised = false; this.waves.length = 0; this.overloadT = 0; for (const a of this.auras) a.visible = false; this.clapArmed = false; this.closing = false; clearCracks(); if (this.reticle) this.reticle.update(false); }
 }

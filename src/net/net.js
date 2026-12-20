@@ -25,6 +25,8 @@ function saneVec(v, max) { if (!Array.isArray(v) || v.length !== 3) return null;
 const HOST_ONLY = new Set(['snap', 'kill', 'eshot', 'shock', 'mstate', 'mend']); // only the mission host may send these
 
 /** Finger poses to send: thumb, index and middle curl of each hand, 0..9. */
+/** Where the things a giant holds are (0.27.5), so the other players can draw them in his hands: { c: [left, right] }, each null or [x, y, z]. Nothing when he holds nothing. */
+function carryOf(H) { const h = H && H.held; if (!h || (!h[0] && !h[1])) return null; return { c: h.map((m) => m ? [r2(m.position.x), r2(m.position.y), r2(m.position.z)] : null) }; }
 function fingersOf(H) { if (!H || !H.hands) return null; const out = []; for (const h of H.hands) { out.push(Math.round(h.curls[0] * 9), Math.round(h.curls[1] * 9), Math.round(h.curls[2] * 9)); } return out; }
 /** Which held props are away: 1 = right-hand prop (hammer) thrown, 2 = left-arm prop (shield) thrown. */
 export function propsOf(H) { if (H && H.propBits) return H.propBits(); if (!H || !H.basic || H.basic.inHand === undefined) return 0; return H.basic.inHand ? 0 : (H.basic.hand === 0 ? 2 : 1); }
@@ -36,6 +38,9 @@ export class Net {
   /** Lowest id of everybody connected: the only player who may deploy missions while in a squad. */
   get leaderId() { let low = this.id; for (const k of this.peers.keys()) if (k < low) low = k; return low; }
   get isLeader() { return !this.id || this.leaderId === this.id; }
+  /** Who runs the enemies right now, if it is not me: the host of the mission being played, otherwise the squad leader (who runs the open world's roaming demons).
+   *  0.27.5: outside a mission this was nobody, so a guest threw away everything the leader sent about enemies: a guest's open world had no demons in it at all. */
+  get runner() { if (this.hostId) return this.hostId === this.id ? null : this.hostId; const l = this.leaderId; return l && l !== this.id ? l : null; }
   /** True when this machine runs the enemies (solo, in the hub, or hosting the current mission). */
   get isHost() { return this.g.enemies.auth; }
 
@@ -80,7 +85,7 @@ export class Net {
     if (this.poseT <= 0) {
       this.poseT = 1 / 15; const h = rig.head, l = rig.hands[0], r = rig.hands[1], yaw = Math.atan2(-rig.headDir.x, -rig.headDir.z), V = g.player.vel; const lp = g.player.handVis(0).clone(), rp = g.player.handVis(1).clone();
       this.send('pose', { h: [r2(h.x), r2(h.y), r2(h.z), r2(yaw)], l: l.present ? [r2(lp.x), r2(lp.y), r2(lp.z), r2(l.quat.x), r2(l.quat.y), r2(l.quat.z), r2(l.quat.w)] : null,
-        r: r.present ? [r2(rp.x), r2(rp.y), r2(rp.z), r2(r.quat.x), r2(r.quat.y), r2(r.quat.z), r2(r.quat.w)] : null, v: [r2(V.x), r2(V.y), r2(V.z)], hid: g.hero && g.hero.hidden ? 1 : 0, hp: Math.round(g.player.hp / Math.max(1, g.player.maxHp) * 100), m: g.mode === 'world' ? 1 : 0, f: fingersOf(g.hero), x: propsOf(g.hero) });
+        r: r.present ? [r2(rp.x), r2(rp.y), r2(rp.z), r2(r.quat.x), r2(r.quat.y), r2(r.quat.z), r2(r.quat.w)] : null, v: [r2(V.x), r2(V.y), r2(V.z)], hid: g.hero && g.hero.hidden ? 1 : 0, hp: Math.round(g.player.hp / Math.max(1, g.player.maxHp) * 100), m: g.mode === 'world' ? 1 : 0, f: fingersOf(g.hero), x: propsOf(g.hero), ...carryOf(g.hero) });
     }
     // 0.23: the effects my hero made since the last send (fx.js queues them), twenty times a second at most
     this.fxT -= dt; const Q = g.fx.netOut;
@@ -111,11 +116,13 @@ export class Net {
   // ---- outgoing events ----
   sendShot(pos, vel, hex, card = null) { if (this.status === 'connected' && this.peers.size) this.send('shot', { p: [r2(pos.x), r2(pos.y), r2(pos.z)], v: [r2(vel.x), r2(vel.y), r2(vel.z)], hex, ...(card || {}) }); }
   sendEShot(o) { if (this.status === 'connected' && this.peers.size) this.send('eshot', { k: o.kind, p: [r2(o.pos.x), r2(o.pos.y), r2(o.pos.z)], v: [r2(o.vel.x), r2(o.vel.y), r2(o.vel.z)], d: r2(o.dmg), l: o.life, h: o.hex, a: o.aoe || 0, home: o.home === 'player' || (o.home && o.home.isPlayer) ? 1 : 0, ht: o.homeTurn || 0 }); }
-  sendHit(id, dmg, knock) { if (this.hostId) this.send('hit', { id, d: r2(dmg), k: knock ? [r2(knock.x), r2(knock.y), r2(knock.z)] : null }, this.hostId); }
-  sendStun(id, t) { if (this.hostId) this.send('stun', { id, t }, this.hostId); }
-  sendStatus(id, k, dur, pw) { if (this.hostId) this.send('stat', { id, k, d: dur, p: pw }, this.hostId); }
-  sendThrow(id, v, dmg) { if (this.hostId) this.send('throw', { id, v: [r2(v.x), r2(v.y), r2(v.z)], d: r2(dmg) }, this.hostId); }
+  sendHit(id, dmg, knock) { const to = this.runner; if (to) this.send('hit', { id, d: r2(dmg), k: knock ? [r2(knock.x), r2(knock.y), r2(knock.z)] : null }, to); }
+  sendStun(id, t) { const to = this.runner; if (to) this.send('stun', { id, t }, to); }
+  sendStatus(id, k, dur, pw) { const to = this.runner; if (to) this.send('stat', { id, k, d: dur, p: pw }, to); }
+  sendThrow(id, v, dmg) { const to = this.runner; if (to) this.send('throw', { id, v: [r2(v.x), r2(v.y), r2(v.z)], d: r2(dmg) }, to); }
   sendKill(e) { if (this.status === 'connected' && this.peers.size) this.send('kill', { id: e.id, kind: e.kind, lv: e.level, el: e.elite ? 1 : 0, p: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)] }); }
+  sendWarn(x, y, z, r, delay, hex) { if (this.status === 'connected' && this.peers.size) this.send('warn', [r2(x), r2(y), r2(z), r2(r), r2(delay), hex]); }
+  sendCarry(a) { if (this.status === 'connected' && this.peers.size) this.send('carry', a); }
   sendWreck(type, id, to) { if (this.status === 'connected' && this.peers.size) this.send('wreck', [type, id], to); }
   sendShock(x, y, z, r, dmg, knock = 1) { if (this.status === 'connected' && this.peers.size) this.send('shock', [r2(x), r2(y), r2(z), r, r2(dmg), knock]); }
   sendMissionStart(id) { this.hostId = this.id; this.send('mstart', { id }); }
@@ -124,7 +131,7 @@ export class Net {
   // ---- incoming ----
   onMessage(from, m) {
     if (!m || typeof m.t !== 'string') return; const g = this.g, d = m.d; let p = this.peers.get(from); if (!p) { this.onJoin(from); p = this.peers.get(from); } p.last = performance.now();
-    if (HOST_ONLY.has(m.t) && from !== this.hostId) return;
+    if (HOST_ONLY.has(m.t) && from !== this.runner) return;
     switch (m.t) {
       case 'hello': if (g.destruct && !p.toldWrecks) { p.toldWrecks = true; for (const id of g.destruct.downIds()) this.sendWreck(1, id, from); }
         p.name = String(d.name || 'Hero').slice(0, 16); p.heroId = HEROES[d.hero] ? d.hero : 'monkey'; p.cos = d.cos && typeof d.cos === 'object' ? { fur: d.cos.fur | 0, acc: String(d.cos.acc || 'none').slice(0, 16), accColor: d.cos.accColor | 0 } : null; p.heroName = HEROES[p.heroId].name; p.level = d.level | 0; p.pal = d.pal | 0; g.hub && g.hub.con.invalidate(); break;
@@ -132,6 +139,8 @@ export class Net {
       case 'shot': if (d.k === 1) { g.projectiles.fire({ kind: 'acard', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: Math.min(3, +d.life || 2.2), hex: d.hex, scale: Math.min(3, Math.max(0.5, +d.sc || 1)), look: d.lk | 0, remote: true }); break; }
         g.projectiles.fire({ kind: 'ally', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: 1.2, hex: d.hex, remote: true }); break;
       case 'eshot': if (g.mode === 'world') g.projectiles.fire({ kind: d.k, pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), dmg: d.d, life: d.l, hex: d.h, aoe: d.a, home: d.home ? g.playerRef : null, homeTurn: d.ht, remote: true }); break;
+      case 'warn': if (g.mode === 'world' && Array.isArray(d)) g.enemies.warn(+d[0] || 0, +d[1] || 0, +d[2] || 0, Math.min(40, +d[3] || 1), Math.min(4, +d[4] || 1), d[5] | 0); break;
+      case 'carry': if (g.destruct) g.destruct.remoteCarry(d, from); break;
       case 'wreck': if (g.destruct && Array.isArray(d)) g.destruct.remote(d[0] ? 1 : 0, d[1] | 0); break;
       case 'shock': if (g.mode === 'world') g.combat.shockwave(new THREE.Vector3(d[0], d[1], d[2]), d[3], d[4], { knock: Math.min(3, Math.max(1, +d[5] || 1)) }); break;
       // (0.23: what a guest reports is checked by the host before it touches an enemy: real numbers only, and no bigger than any hero can do)

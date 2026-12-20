@@ -188,12 +188,17 @@ export function surfaceMaterial({ windows = true, glow = 0, bld = false, nightGl
 
 const GROUND_FRAG = /* glsl */ `
 varying vec3 vWorld; varying vec3 vNormal; varying vec3 vCol; flat varying vec3 vSeed; varying float vDepth; flat varying vec4 vBox;
-uniform vec3 uFogColor; uniform float uFogDensity; uniform float uDay; uniform sampler2D uShadow;
+uniform vec3 uFogColor; uniform float uFogDensity; uniform float uDay; uniform sampler2D uShadow; uniform vec3 uSun;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// (0.27.4) a painted line of half-width w about x = 0, as wide on screen as it really is: no stair-steps close up, no sparkle far off
+float pline(float x, float w) { float aw = max(fwidth(x), 0.0005); return clamp((w - abs(x)) / aw + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / aw); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main() {
   vec2 p = vWorld.xz;
+  // (0.27.4) pw: how many metres of street one pixel covers here. Every fine pattern (slab joints, bricks, speckle, dashes, zebra stripes)
+  // fades to its average as pw nears its size, instead of flickering between light and dark as you move your head
+  float pw = max(fwidth(p.x), fwidth(p.y));
   vec2 q = p - floor(p / 72.0 + 0.5) * 72.0; vec2 a = abs(q);
   float outside = step(${CITY.EXTENT.toFixed(1)}, max(abs(p.x), abs(p.y)));
   vec3 col;
@@ -201,22 +206,23 @@ void main() {
     float m = max(a.x, a.y);
     if (m > 22.0) {                                         // sidewalk: concrete slabs and a kerb
       vec2 g = abs(fract(p / 1.5) - 0.5);
-      col = vec3(0.72, 0.71, 0.68) * (0.94 + 0.08 * hash(floor(p / 1.5))) * (1.0 - 0.13 * step(0.46, max(g.x, g.y)));
+      float fs = 1.0 - smoothstep(0.2, 0.7, pw);
+      col = vec3(0.72, 0.71, 0.68) * (0.98 + (0.08 * hash(floor(p / 1.5)) - 0.04) * fs) * (1.0 - 0.13 * mix(0.15, smoothstep(0.46 - pw, 0.46 + pw * 0.2, max(g.x, g.y)), fs));
       col = mix(col, vec3(0.58, 0.58, 0.6), step(24.6, m));
       col *= 0.88 + 0.12 * smoothstep(22.0, 22.9, m);        // (0.27.3) shade along the foot of the walls
     } else {                                                // plaza: red brick in a running bond
       float row = floor(p.y / 0.3), bx = p.x / 0.62 + 0.5 * mod(row, 2.0);
-      float mortar = max(step(0.86, fract(p.y / 0.3)), step(0.93, fract(bx)));
-      col = mix(vec3(0.62, 0.37, 0.29) * (0.84 + 0.3 * hash(vec2(floor(bx), row))), vec3(0.66, 0.63, 0.58), mortar * 0.85);
+      float mortar = max(step(0.86, fract(p.y / 0.3)), step(0.93, fract(bx))), fb = 1.0 - smoothstep(0.04, 0.16, pw);
+      col = mix(vec3(0.62, 0.37, 0.29) * (0.99 + (0.3 * hash(vec2(floor(bx), row)) - 0.15) * fb), vec3(0.66, 0.63, 0.58), mix(0.2, mortar, fb) * 0.85);
     }
   } else {                                                  // asphalt
-    col = vec3(0.31, 0.32, 0.34) * (0.86 + 0.18 * vnoise(p * 0.6) + 0.06 * hash(floor(p * 4.0)));
+    col = vec3(0.31, 0.32, 0.34) * (0.86 + 0.18 * vnoise(p * 0.6) + 0.03 + (0.06 * hash(floor(p * 4.0)) - 0.03) * (1.0 - smoothstep(0.05, 0.2, pw)));
     bool alongX = a.y > 25.0 && a.x <= 25.0; bool alongZ = a.x > 25.0 && a.y <= 25.0;
     if (alongX || alongZ) {
       float d = 36.0 - (alongX ? a.y : a.x), run = alongX ? p.x : p.y, along = alongX ? a.x : a.y, across = alongX ? p.y : p.x;
-      float yellow = step(0.1, d) * step(d, 0.32);
-      float lines = max(step(0.5, fract(run / 6.0)) * step(abs(d - 5.4), 0.1), step(abs(d - 10.2), 0.1));
-      float zebra = step(19.0, along) * step(along, 23.8) * step(d, 10.4) * step(0.5, fract(across / 1.2));
+      float yellow = pline(d - 0.21, 0.11);
+      float lines = max(mix(step(0.5, fract(run / 6.0)), 0.5, smoothstep(1.0, 3.0, pw)) * pline(d - 5.4, 0.1), pline(d - 10.2, 0.1));
+      float zebra = step(19.0, along) * step(along, 23.8) * step(d, 10.4) * mix(smoothstep(0.5 - pw / 1.2, 0.5 + pw / 1.2, abs(fract(across / 1.2) - 0.5) * 2.0), 0.5, smoothstep(0.25, 0.7, pw));
       // (0.27.3) grime in the gutters, and two paler strips in each lane where the tyres run
       col *= (1.0 - 0.15 * smoothstep(8.8, 11.0, d)) * (1.0 + 0.05 * (exp(-pow((d - 2.8) / 0.55, 2.0)) + exp(-pow((d - 7.8) / 0.55, 2.0))));
       col = mix(col, vec3(0.95, 0.76, 0.16), yellow * 0.92);
@@ -229,6 +235,9 @@ void main() {
   col = mix(col, vec3(0.66, 0.66, 0.64), outside);
   float sh = texture2D(uShadow, (p + 344.0) / 688.0).r;    // baked shadows of the buildings and trees
   col *= mix(vec3(1.0), vec3(0.55, 0.61, 0.74), sh * uDay);
+  // (0.27.4) the ground catches the light: looking along a street it takes on a little of the sky, and the sun glints off it where it is not in shadow
+  { vec3 V = normalize(cameraPosition - vWorld); float fr = pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0), gl = pow(max(normalize(V + uSun).y, 0.0), 90.0);
+    col = mix(col, vec3(0.74, 0.83, 0.96), fr * 0.38 * uDay); col += vec3(1.0, 0.95, 0.85) * gl * 0.22 * uDay * (1.0 - sh); }
   col *= mix(0.42, 1.1, uDay);
   float fog = 1.0 - exp(-pow(vDepth * uFogDensity, 2.0));
   gl_FragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
@@ -549,7 +558,7 @@ export function buildCityMeshes(city, renderer = null) {
       if (f.hi && p && p.y < 90 && (d.x - p.x) * (d.x - p.x) + (d.z - p.z) * (d.z - p.z) < CAR_NEAR * CAR_NEAR) { f.hi.setMatrixAt(a++, co.matrix); near++; } else f.lo.setMatrixAt(b++, co.matrix); }
     f.lo.count = b; f.lo.instanceMatrix.needsUpdate = true; if (f.hi) { f.hi.count = a; f.hi.instanceMatrix.needsUpdate = true; } } cars.near = near; carShadows.count = sn; carShadows.instanceMatrix.needsUpdate = true; };
   placeCars(); out.cars = cars;
-  out.drive = drive; out.carGeo = carGeo; out.carLim = lim;
+  out.drive = drive; out.carGeo = carGeo; out.carLim = lim; out.sedanGeo = sedanGeo;
   // cars in one lane keep their order: each follows the one ahead of it
   const lanes = new Map();
   for (const d of drive) { d.v = d.speed; const k = (d.horiz ? 'h' : 'v') + Math.round((d.horiz ? d.z : d.x) * 2); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(d); }

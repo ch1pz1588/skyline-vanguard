@@ -51,7 +51,10 @@ export class Titan extends Enemy {
     this.pos.x = clamp(this.pos.x, this.cx - 23, this.cx + 23); this.pos.z = clamp(this.pos.z, this.cz - 23, this.cz + 23);
     for (const k in this.cd) this.cd[k] -= dt;
     if (!this.attack) {
-      if (this.cd.stomp <= 0 && d < 24) { this.attack = { kind: 'stomp', t: 1.1 }; this.cd.stomp = this.phase === 3 ? 5 : 7; g.sfx.play('roar', this.pos, 1); }
+      if ((this.cd.rain = this.cd.rain ?? 6) <= 0 && !tg.hidden) { this.cd.rain = this.phase === 3 ? 7 : 10; this.rains = (this.rains || 0) + 1; g.sfx.play('roar', this.pos, 0.9, 1.2); // 0.27.4, Slag Rain: a warned blast under every player and four around
+        const spots = this.mgr.targets.filter((t) => !t.dead).map((t) => [t.pos.x, t.pos.y, t.pos.z]); for (let k = 0; k < 4; k++) { const an = Math.random() * 6.283, q = 4 + Math.random() * 7; spots.push([tg.pos.x + Math.cos(an) * q, tg.pos.y, tg.pos.z + Math.sin(an) * q]); }
+        spots.forEach((s2, k) => { const gy = g.collision.groundHeight(s2[0], s2[2], s2[1] + 0.5, 0); this.mgr.blastLater(s2[0], gy > -1e8 ? gy : s2[1] - 1.4, s2[2], 4.5, 26 * dm, 1.3 + k * 0.2, 1.5, 0xff7a2a); }); }
+      else if (this.cd.stomp <= 0 && d < 24) { this.attack = { kind: 'stomp', t: 1.1 }; this.cd.stomp = this.phase === 3 ? 5 : 7; g.sfx.play('roar', this.pos, 1); }
       else if (this.cd.volley <= 0 && !tg.hidden) { this.attack = { kind: 'volley', t: 0, n: 5 }; this.cd.volley = this.phase === 1 ? 5 : 4; }
       else if (this.phase >= 2 && this.cd.laser <= 0 && d < 70) { this.attack = { kind: 'laser', t: 0, ang: 0 }; this.cd.laser = 12; g.sfx.play('charge', this.pos, 0.9); }
       else if (this.phase >= 3 && this.cd.missile <= 0) { this.attack = { kind: 'missile', t: 0, n: 6 }; this.cd.missile = 7; g.sfx.play('missile', this.pos, 1); }

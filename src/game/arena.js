@@ -12,7 +12,7 @@ import { ARENA } from '../world/props.js';
 import { T } from '../config/tuning.js';
 
 export const PVP = { dur: 180, goal: 5, scale: 0.6, winChips: 400, playChips: 120, xp: 300, trialChips: 260, trialXp: 320 }; // scale: player-vs-player damage (fights last longer than demon fights)
-const TRIAL = [[['thug', 4]], [['thug', 3], ['drone', 2], ['hexer', 1]], [['brute', 1], ['ram', 1], ['thug', 3]]];
+const TRIAL = [[['grub', 3], ['thug', 2]], [['thug', 3], ['drone', 2], ['hexer', 1]], [['brute', 1], ['ram', 1], ['thug', 3]]];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 /** Spawn slots around the edge, facing the middle. */

@@ -13,9 +13,9 @@ import { blobShadows } from '../world/blob.js';
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _push = { x: 0, y: 0, z: 0 };
 const WHITE = new THREE.Color(0xffffff);
 const STATUS_KEYS = ['slow', 'burn', 'poison', 'mark', 'weak', 'fear', 'lift', 'freeze', 'shock'];
-export const KIND_ORDER = ['drone', 'thug', 'brute', 'titan', 'dummy', 'ram', 'hexer', 'warlord', 'matron']; // (network ids: only ever append)
+export const KIND_ORDER = ['drone', 'thug', 'brute', 'titan', 'dummy', 'ram', 'hexer', 'warlord', 'matron', 'grub']; // (network ids: only ever append)
 /** What players call each kind. */
-export const KIND_NAMES = { drone: 'Gloomwing', thug: 'Imp', brute: 'Brute', ram: 'Ramhorn', hexer: 'Hexer', warlord: 'Kragmaw', matron: 'Hex Matron', titan: 'Foundry Titan', dummy: 'Training Dummy', crystal: 'Chip Crystal' };
+export const KIND_NAMES = { drone: 'Gloomwing', thug: 'Imp', brute: 'Brute', ram: 'Ramhorn', hexer: 'Hexer', grub: 'Shuffler', warlord: 'Kragmaw', matron: 'Hex Matron', titan: 'Foundry Titan', dummy: 'Training Dummy', crystal: 'Chip Crystal' };
 const LOD_NEAR = 4.5, LOD_FAR = 17, DIE_TIME = 0.26; // metres: the full mesh only within arm's reach, half the triangles out to LOD_FAR, a quarter beyond
 const EYE_GEO = new THREE.SphereGeometry(0.15, 14, 10), PUPIL_MAT = new THREE.MeshBasicMaterial({ color: 0x120004, fog: false });
 const BAR_BG = new THREE.SpriteMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthTest: false, fog: false });
@@ -197,7 +197,7 @@ export class Enemy {
     this.group.position.copy(this.pos); this.group.rotation.y = this.yaw;
     const dist = this.pos.distanceTo(this.g.rig.head), want = dist < LOD_NEAR ? 0 : dist < LOD_FAR ? 2 : 1; let lod = this.lod;
     if (want !== lod) { const edge = want === 0 || lod === 0 ? LOD_NEAR : LOD_FAR; if (Math.abs(dist - edge) > (edge === LOD_NEAR ? 0.8 : 2)) lod = want; } // (a little hysteresis, so it never flickers)
-    if (lod !== this.lod && this.kind !== 'dummy' && !this.rival) { this.lod = lod; this.body.geometry = geometryFor(this.kind, lod); }
+    if (lod !== this.lod && this.kind !== 'dummy' && !this.rival && !this.noLod) { this.lod = lod; this.body.geometry = geometryFor(this.kind, lod); }
     const show = this.hp < this.maxHp && this.alive; this.shownBar = Math.max(0, this.shownBar - dt);
     const vis = show && this.shownBar > 0 && dist < 70;
     this.bar.visible = this.barFill.visible = vis;
@@ -234,10 +234,17 @@ export class Drone extends Enemy {
     if (tg) this.faceYaw(tg.pos.x - this.pos.x, tg.pos.z - this.pos.z, 8, dt);
     // shoot: telegraph (eye brightens for 0.55 s) so the player can see it coming and dodge
     this.fireT -= dt;
-    if (tg && !tg.hidden && this.tele <= 0 && this.fireT <= 0 && this.pos.distanceTo(tg.pos) < 65 && this.lineOfSight(tg.pos)) { this.tele = 0.55; this.g.sfx.play('warn', this.pos, 0.2); this.g.sfx.play('shriek', this.pos, 0.4, 0.9 + Math.random() * 0.3); }
+    const MV = T.enemy.moves;
+    if (this.dive > 0) { // 0.27.4, the dive: straight at where you were when it began; get out of its line
+      this.dive -= dt; this.vel.copy(this.diveDir).multiplyScalar(MV.diveSpeed); this.slide(dt, this.radius); let hit = false; for (const q of this.mgr.targets) if (!q.dead && q.pos.distanceTo(this.pos) < 1.8) hit = true;
+      if (hit) { this.mgr.shockwave(this.pos.x, this.pos.y - 0.8, this.pos.z, 2.4, MV.diveDmg * this.dmgMul, 1.3); this.dives = (this.dives || 0) + 1; this.dive = 0; }
+      if (this.dive <= 0) { this.retarget = 0; this.fireT = C.fire * rand(0.9, 1.4); this.vel.multiplyScalar(0.3); this.eye.material.color.setHex(0xff3040); this.eye.scale.setScalar(1); } return; }
+    if (tg && !tg.hidden && this.tele <= 0 && this.fireT <= 0 && this.pos.distanceTo(tg.pos) < 65 && this.lineOfSight(tg.pos)) { const dd = this.pos.distanceTo(tg.pos); this.mode = dd > MV.fanRange ? 'fan' : dd < MV.diveRange && this.lastMode !== 'dive' ? 'dive' : 'bolt'; this.lastMode = this.mode; this.tele = this.mode === 'dive' ? MV.diveWarn : 0.55; this.tele0 = this.tele; this.g.sfx.play('warn', this.pos, 0.2); this.g.sfx.play('shriek', this.pos, 0.4, 0.9 + Math.random() * 0.3); }
     if (this.tele > 0) {
-      this.tele -= dt; const k = 1 - this.tele / 0.55; this.eye.material.color.setRGB(1, 0.2 + k * 0.7, 0.2 + k * 0.5); this.eye.scale.setScalar(1 + k * 0.8);
-      if (this.tele <= 0 && tg) { const dir = this.aimAt(tg, this.pos, C.boltSpeed, 0.7).clone(); this.shoot('ebolt', this.pos, dir, C.boltSpeed, C.damage * this.dmgMul); this.g.sfx.play('shot', this.pos, 0.5); this.fireT = C.fire * rand(0.8, 1.4); this.eye.material.color.setHex(0xff3040); this.eye.scale.setScalar(1); }
+      this.tele -= dt; const k = 1 - this.tele / (this.tele0 || 0.55); this.eye.material.color.setRGB(1, 0.2 + k * 0.7, this.mode === 'dive' ? 0.2 + k * 0.8 : 0.2 + k * 0.5); this.eye.scale.setScalar(1 + k * (this.mode === 'dive' ? 1.3 : 0.8));
+      if (this.tele <= 0 && tg && this.mode === 'dive') { this.dive = MV.diveTime; this.diveDir = (this.diveDir || new THREE.Vector3()).copy(tg.pos).sub(this.pos).normalize(); this.g.sfx.play('whoosh', this.pos, 0.7, 1.4); }
+      else if (this.tele <= 0 && tg && this.mode === 'fan') { for (const a of [-0.16, 0, 0.16]) { const dir = this.aimAt(tg, this.pos, C.boltSpeed, 0.7).clone().applyAxisAngle(Y_UP, a); this.shoot('ebolt', this.pos, dir, C.boltSpeed, C.damage * 0.8 * this.dmgMul); } this.fans = (this.fans || 0) + 1; this.g.sfx.play('shot', this.pos, 0.6, 0.8); this.fireT = C.fire * rand(1, 1.5); this.eye.material.color.setHex(0xff3040); this.eye.scale.setScalar(1); }
+      else if (this.tele <= 0 && tg) { const dir = this.aimAt(tg, this.pos, C.boltSpeed, 0.7).clone(); this.shoot('ebolt', this.pos, dir, C.boltSpeed, C.damage * this.dmgMul); this.g.sfx.play('shot', this.pos, 0.5); this.fireT = C.fire * rand(0.8, 1.4); this.eye.material.color.setHex(0xff3040); this.eye.scale.setScalar(1); }
     }
   }
   stunned(dt) { this.vel.y -= 6 * dt; this.vel.multiplyScalar(Math.max(0, 1 - 2 * dt)); this.slide(dt); this.group.rotation.z = Math.sin(this.t * 20) * 0.2; }
@@ -272,6 +279,12 @@ export class Thug extends Enemy {
       this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = rand(1, 2.8); this.strafe = -this.strafe; }
       let fwd = 0; if (d > 24) fwd = 1; else if (d < 9) fwd = -1;
       wantX = (_v.x * fwd + -_v.z * this.strafe * 0.7) * C.speed; wantZ = (_v.z * fwd + _v.x * this.strafe * 0.7) * C.speed;
+      // 0.27.4: a clawing swipe when you are right on top of it (it stops backing off to do it), and a lobbed fire bomb when you are far off or behind cover
+      const MV = T.enemy.moves; this.swipeCd = (this.swipeCd || 0) - dt; this.lobCd = (this.lobCd ?? rand(2, 5)) - dt;
+      if (this.swipe > 0) { this.swipe -= dt; wantX = wantZ = 0; if (this.swipe <= 0) { this.swipes = (this.swipes || 0) + 1; this.mgr.shockwave(this.pos.x + _v.x * 1.2, this.pos.y - this.feetOff, this.pos.z + _v.z * 1.2, 2.6, MV.swipeDmg * this.dmgMul, 0.9); this.g.sfx.play('whoosh', this.pos, 0.5, 1.5); } }
+      else if (d < MV.swipeRange && this.swipeCd <= 0 && this.burst <= 0 && Math.abs(tg.pos.y - this.pos.y) < 2.4) { this.swipe = MV.swipeWarn; this.swipeCd = MV.swipeCd; this.g.sfx.play('imp', this.pos, 0.5, 1.3); }
+      else if (this.lobCd <= 0 && this.burst <= 0 && !tg.hidden && d < 48 && (d > MV.lobRange || !this.lineOfSight(tg.pos))) { this.lobCd = MV.lobCd * rand(0.8, 1.3); this.lobs = (this.lobs || 0) + 1; this.fireT = Math.max(this.fireT, 1.2);
+        const lead = d / 16; this.mgr.blastLater(tg.pos.x + tg.vel.x * lead * 0.5, tg.pos.y - 1.2 < this.pos.y - this.feetOff + 6 ? this.g.collision.groundHeight(tg.pos.x, tg.pos.z, tg.pos.y + 0.5, 0) : tg.pos.y - 1.2, tg.pos.z + tg.vel.z * lead * 0.5, MV.lobR, MV.lobDmg * this.dmgMul, Math.max(1, lead), 1, 0xff8a2a); this.g.sfx.play('shot', this.pos, 0.5, 0.5); this.g.fx.burst(_w.set(this.pos.x, this.pos.y + 0.6, this.pos.z), 0xff8a2a, 8, 5, 0.06, 0.4); }
       // burst fire
       this.fireT -= dt;
       if (this.burst <= 0 && this.fireT <= 0 && !tg.hidden && d < 60 && this.lineOfSight(tg.pos)) { this.burst = 3; this.burstT = 0; this.fireT = C.fire * rand(0.9, 1.5); }
@@ -285,7 +298,7 @@ export class Thug extends Enemy {
   stunned(dt) { this.vel.multiplyScalar(Math.max(0, 1 - 5 * dt)); const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt; if (this.stepTo(nx, nz) >= 0) { this.pos.x = nx; this.pos.z = nz; } }
   sync(dt) {
     super.sync(dt); const sp = Math.hypot(this.vel.x, this.vel.z), w = Math.min(1, sp / 2); this.body.position.y = Math.abs(Math.sin(this.t * 9)) * 0.05 * w;
-    this.body.rotation.z = this.stun > 0 ? Math.sin(this.t * 22) * 0.12 : Math.sin(this.t * 9) * 0.09 * w; this.body.rotation.x = this.ballistic ? 1.1 : this.burst > 0 ? -0.12 : 0; // (rears back while it spits fire)
+    this.body.rotation.z = this.stun > 0 ? Math.sin(this.t * 22) * 0.12 : Math.sin(this.t * 9) * 0.09 * w; this.body.rotation.x = this.ballistic ? 1.1 : this.swipe > 0 ? 0.5 * (1 - this.swipe / T.enemy.moves.swipeWarn) : this.burst > 0 ? -0.12 : 0; // (rears back while it spits fire; leans in for a swipe)
     this.body.scale.set(1 + Math.sin(this.t * 2.6) * 0.012, 1 - Math.sin(this.t * 2.6) * 0.018, 1);
   }
 }
@@ -309,7 +322,9 @@ export class Brute extends Enemy {
         if (d > 3.8 || dy > 6) { wantX = _v.x * C.speed; wantZ = _v.z * C.speed; }
         this.slamCool -= dt; if (d < 4.6 && dy < 4 && this.slamCool <= 0 && this.lineOfSight(tg.pos)) { this.state = 'slam'; this.slamT = 0.9; this.g.sfx.play('roar', this.pos, 0.7); }
         // can't reach a flying player: lob rocks
-        this.rockT -= dt; if (this.rockT <= 0 && d > 6 && d < 50 && this.lineOfSight(tg.pos) && !tg.hidden) { this.rockT = rand(2.6, 4); const o = _w.set(this.pos.x, this.pos.y + 1.5, this.pos.z); const dir = this.aimAt(tg, o, 24, 0.9).clone(); this.shoot('rock', o.clone(), dir, 24, C.damage * 0.8 * this.dmgMul, { hex: 0xb0a090, life: 4 }); this.g.sfx.play('whoosh', this.pos, 0.6, 0.6); }
+        this.rockT -= dt; if (this.rockT <= 0 && d > 6 && d < 50 && this.lineOfSight(tg.pos) && !tg.hidden) { this.rockT = rand(2.6, 4); const o = _w.set(this.pos.x, this.pos.y + 1.5, this.pos.z).clone(); const dir = this.aimAt(tg, o, 24, 0.9).clone(), three = this.hp < this.maxHp * 0.55 && d > 12 && !this.lastThree; this.lastThree = three; // (0.27.4: hurt and at range it throws three at once, a spread you have to move out of; never twice running)
+          if (three) { this.barrages = (this.barrages || 0) + 1; this.rockT += 1.2; for (const a of [-0.2, 0.2]) this.shoot('rock', o.clone(), dir.clone().applyAxisAngle(Y_UP, a), 24, C.damage * 0.6 * this.dmgMul, { hex: 0xb0a090, life: 4 }); }
+          this.shoot('rock', o.clone(), dir, 24, C.damage * 0.8 * this.dmgMul, { hex: 0xb0a090, life: 4 }); this.g.sfx.play('whoosh', this.pos, 0.6, 0.6); }
       } else if (this.state === 'slam') {
         this.slamT -= dt; this.body.position.y = Math.sin(this.slamT * 10) * 0.05;
         if (this.slamT <= 0) { this.state = 'chase'; this.slamCool = rand(2.4, 3.6); this.mgr.shockwave(this.pos.x, this.pos.y - this.feetOff, this.pos.z, 6.5, C.damage * this.dmgMul); }
@@ -323,6 +338,34 @@ export class Brute extends Enemy {
   sync(dt) {
     super.sync(dt); this.group.scale.y = (this.elite ? ELITE.scale : 1) * (this.state === 'slam' ? 1 + (0.9 - this.slamT) * 0.12 : 1); this.mat.emissive.r = Math.max(this.mat.emissive.r, this.state === 'slam' ? 0.4 : 0);
     const br = Math.sin(this.t * 1.9); this.body.scale.set(1 + br * 0.015, 1 - br * 0.01, 1 + br * 0.02); this.body.rotation.z = Math.sin(this.t * 6.2) * 0.03 * Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 3);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ Shuffler (0.27.4)
+/** The easy one: it waddles straight at you, slowly. When it is close enough it leans back for 0.8 s (and squeaks), then butts you: a little
+ *  damage and a small shove. That is everything it does. It has very little health. */
+export class Grub extends Enemy {
+  build() { this.home = this.pos.clone(); this.feetOff = 0.78; this.barY = 1.0; this.sph[0].r = 0.42; this.radius = 0.42; this.wind = 0; this.cool = rand(0.3, 1); this.butts = 0; }
+  stepTo(x, z) { const feet = this.pos.y - this.feetOff; const gy = this.g.collision.groundHeight(x, z, feet + 0.5, 0); return feet - gy > 0.9 ? -1 : gy; }
+  onHurt() { this.aware = true; this.unaware = false; }
+  netFlags() { return this.wind > 0 ? 1 : 0; }
+  applyFlags(f) { if (f & 1) { if (this.wind <= 0) this.wind = this.cfg.windup; } else this.wind = 0; }
+  ai(dt) {
+    const tg = this.mgr.targetFor(this), C = this.cfg; let wantX = 0, wantZ = 0; this.cool -= dt;
+    if (tg && !tg.hidden) {
+      _v.set(tg.pos.x - this.pos.x, 0, tg.pos.z - this.pos.z); const d = _v.length() || 1; _v.multiplyScalar(1 / d); this.faceYaw(_v.x, _v.z, 5, dt); this.aware = true; this.unaware = false;
+      if (this.wind > 0) { this.wind -= dt; if (this.wind <= 0) { this.cool = rand(2, 3); this.butts++; if (d < C.reach + 0.6 && Math.abs(tg.pos.y - this.pos.y) < 2.2) this.mgr.shockwave(this.pos.x - Math.sin(this.yaw) * 0.6, this.pos.y - this.feetOff, this.pos.z - Math.cos(this.yaw) * 0.6, 2.2, C.damage * this.dmgMul, 0.6); this.vel.x = -Math.sin(this.yaw) * 5; this.vel.z = -Math.cos(this.yaw) * 5; } }
+      else if (d < C.reach && this.cool <= 0 && Math.abs(tg.pos.y - this.pos.y) < 2.2) { this.wind = C.windup; this.g.sfx.play('imp', this.pos, 0.4, 1.7); }
+      else if (d > C.reach * 0.8) { wantX = _v.x * C.speed; wantZ = _v.z * C.speed; }
+    }
+    const k = 1 - Math.exp(-6 * dt); if (this.wind <= 0 || this.wind > 0.05) { this.vel.x += (wantX - this.vel.x) * k; this.vel.z += (wantZ - this.vel.z) * k; }
+    this.walkStep(dt); const gy2 = this.groundUnder(0.5); if (gy2 > -1e8) this.pos.y = damp(this.pos.y, gy2 + this.feetOff, 16, dt);
+  }
+  stunned(dt) { this.wind = 0; this.vel.multiplyScalar(Math.max(0, 1 - 5 * dt)); }
+  sync(dt) {
+    super.sync(dt); const sp = Math.hypot(this.vel.x, this.vel.z), w = Math.min(1, sp / 1.5), k = this.wind > 0 ? 1 - this.wind / this.cfg.windup : 0;
+    this.body.rotation.z = this.stun > 0 ? Math.sin(this.t * 22) * 0.14 : Math.sin(this.t * 7) * 0.16 * w; this.body.position.y = Math.abs(Math.sin(this.t * 7)) * 0.04 * w;
+    this.body.rotation.x = this.ballistic ? 1.1 : damp(this.body.rotation.x, k > 0 ? 0.45 * k : 0, 14, dt); this.body.scale.set(1 + Math.sin(this.t * 3) * 0.02, 1 - Math.sin(this.t * 3) * 0.03, 1);
   }
 }
 
@@ -347,8 +390,9 @@ export class Ram extends Enemy {
       if (tg) {
         _v.set(tg.pos.x - this.pos.x, 0, tg.pos.z - this.pos.z); const d = _v.length() || 1; _v.multiplyScalar(1 / d); this.faceYaw(_v.x, _v.z, 5, dt);
         if (d > 5) { wantX = _v.x * C.speed; wantZ = _v.z * C.speed; }
-        this.cool -= dt;
-        if (this.cool <= 0 && d < C.chargeRange && Math.abs(tg.pos.y - this.pos.y) < 5 && !tg.hidden && this.lineOfSight(tg.pos)) { this.state = 'wind'; this.stT = C.windup; this.g.sfx.play('roar', this.pos, 0.6, 1.35); this.g.sfx.play('warn', this.pos, 0.25); }
+        this.cool -= dt; this.stompCd = (this.stompCd || 0) - dt;
+        if (d < T.enemy.moves.stompRange && this.stompCd <= 0 && Math.abs(tg.pos.y - this.pos.y) < 3) { const MV = T.enemy.moves; this.stompCd = MV.stompCd; this.cool = Math.max(this.cool, MV.stompWarn + 0.8); this.stomps = (this.stomps || 0) + 1; this.rear = MV.stompWarn; this.g.sfx.play('roar', this.pos, 0.5, 1.6); this.mgr.blastLater(this.pos.x, this.pos.y - this.feetOff, this.pos.z, MV.stompR, MV.stompDmg * this.dmgMul, MV.stompWarn, 1.4, 0xc8d0e8); } // (0.27.4: standing next to it is not safe any more)
+        else if (this.cool <= 0 && d < C.chargeRange && Math.abs(tg.pos.y - this.pos.y) < 5 && !tg.hidden && this.lineOfSight(tg.pos)) { this.state = 'wind'; this.stT = C.windup; this.g.sfx.play('roar', this.pos, 0.6, 1.35); this.g.sfx.play('warn', this.pos, 0.25); }
       }
     } else if (this.state === 'wind') {
       if (tg) this.faceYaw(tg.pos.x - this.pos.x, tg.pos.z - this.pos.z, 10, dt);
@@ -369,7 +413,7 @@ export class Ram extends Enemy {
   stunned(dt) { this.vel.multiplyScalar(Math.max(0, 1 - 6 * dt)); if (this.state !== 'stalk') { this.state = 'stalk'; this.cool = Math.max(this.cool, 1.5); } }
   sync(dt) {
     super.sync(dt); const sp = Math.hypot(this.vel.x, this.vel.z), wind = this.state === 'wind', run = this.state === 'charge';
-    this.body.rotation.x = damp(this.body.rotation.x, wind ? -0.22 : run ? -0.1 : this.state === 'recover' ? 0.08 : 0, 9, dt);
+    this.rear = Math.max(0, (this.rear || 0) - dt); this.body.rotation.x = damp(this.body.rotation.x, this.rear > 0 ? 0.5 : wind ? -0.22 : run ? -0.1 : this.state === 'recover' ? 0.08 : 0, 9, dt);
     this.body.position.y = Math.abs(Math.sin(this.t * (run ? 16 : 7))) * 0.06 * Math.min(1, sp / 2) + (wind ? Math.sin(this.t * 30) * 0.015 : 0);
     this.body.rotation.z = this.stun > 0 || (this.state === 'recover' && this.stT > 1.3) ? Math.sin(this.t * 20) * 0.08 : 0;
     if (wind || run) { this.mat.emissive.r = Math.max(this.mat.emissive.r, wind ? 0.45 : 0.25); this.mat.emissive.g = Math.max(this.mat.emissive.g, wind ? 0.16 : 0.08); }
@@ -418,7 +462,9 @@ export class Hexer extends Enemy {
       if (this.tele <= 0 && this.fireT <= 0 && d < 55 && this.lineOfSight(tg.pos)) { this.tele = C.cast; this.g.sfx.play('warn', this.pos, 0.2, 0.7); this.g.sfx.play('shriek', this.pos, 0.3, 0.55); }
       if (this.tele > 0) {
         this.tele -= dt;
-        if (this.tele <= 0) { const o = _w.set(this.pos.x - Math.sin(this.yaw) * 0.6, this.pos.y + 0.25, this.pos.z - Math.cos(this.yaw) * 0.6).clone(); const dir = this.aimAt(tg, o, C.boltSpeed, 0.4).clone(); this.shoot('ebolt', o, dir, C.boltSpeed, C.damage * this.dmgMul, { hex: HEX, aoe: 2.4, life: 5, home: 'player', homeTurn: 1.1 }); this.g.sfx.play('shot', this.pos, 0.5, 0.6); this.fireT = C.fire * rand(0.85, 1.3); this.casts++; }
+        if (this.tele <= 0 && this.casts % 2 === 1) { const MV = T.enemy.moves, gy = this.g.collision.groundHeight(tg.pos.x, tg.pos.z, tg.pos.y + 0.5, 0); this.runes = (this.runes || 0) + 1; this.casts++; this.fireT = C.fire * rand(0.85, 1.3); // (0.27.4: a rune under your feet that erupts 1.2 s later: step off it)
+          this.mgr.blastLater(tg.pos.x, gy > -1e8 && tg.pos.y - gy < 6 ? gy : tg.pos.y - 1.4, tg.pos.z, MV.runeR, MV.runeDmg * this.dmgMul, MV.runeWarn, 1, HEX); this.g.sfx.play('summon', this.pos, 0.4, 1.4); }
+        else if (this.tele <= 0) { const o = _w.set(this.pos.x - Math.sin(this.yaw) * 0.6, this.pos.y + 0.25, this.pos.z - Math.cos(this.yaw) * 0.6).clone(); const dir = this.aimAt(tg, o, C.boltSpeed, 0.4).clone(); this.shoot('ebolt', o, dir, C.boltSpeed, C.damage * this.dmgMul, { hex: HEX, aoe: 2.4, life: 5, home: 'player', homeTurn: 1.1 }); this.g.sfx.play('shot', this.pos, 0.5, 0.6); this.fireT = C.fire * rand(0.85, 1.3); this.casts++; }
       }
     } else this.tele = 0;
     const k = 1 - Math.exp(-7 * dt); this.vel.x += (wantX - this.vel.x) * k; this.vel.z += (wantZ - this.vel.z) * k;
@@ -508,9 +554,9 @@ export class Crystal extends Enemy {
 }
 
 const LOCAL_KINDS = new Set(['crystal', 'rival', 'chest']);
-const ELITE_KINDS = new Set(['drone', 'thug', 'brute', 'ram', 'hexer']), RISE_KINDS = new Set(['drone', 'thug', 'brute', 'ram', 'hexer']), RISE = 0.55;
+const ELITE_KINDS = new Set(['drone', 'thug', 'brute', 'ram', 'hexer']), RISE_KINDS = new Set(['drone', 'thug', 'brute', 'ram', 'hexer', 'grub']), RISE = 0.55;
 /** How far a walker's body centre is above its feet (what to add to the ground height when placing one). */
-export const FEET = { brute: 1.45, ram: 0.95, hexer: 1.1 };
+export const FEET = { brute: 1.45, ram: 0.95, hexer: 1.1, grub: 0.78 };
 export const feetOf = (kind) => FEET[kind] || 0.9;
 /** Elite demons: chance per spawn, and how much bigger/tougher/harder-hitting/richer they are. */
 export const ELITE = { chance: 0.08, hp: 2.5, dmg: 1.3, scale: 1.22, chips: 3 };
@@ -528,7 +574,7 @@ export class Chest extends Enemy {
     this.updateSpheres(); this.group.position.copy(this.pos); this.group.rotation.y = this.yaw;
   }
 }
-const CLASSES = { drone: Drone, thug: Thug, brute: Brute, ram: Ram, hexer: Hexer, dummy: Dummy, crystal: Crystal, chest: Chest }; // 'titan' is registered by the Game (it imports this file)
+const CLASSES = { drone: Drone, thug: Thug, brute: Brute, ram: Ram, hexer: Hexer, grub: Grub, dummy: Dummy, crystal: Crystal, chest: Chest }; // 'titan' is registered by the Game (it imports this file)
 const SHADOW_MAX = 48, _sm = new THREE.Matrix4();
 export class EnemyManager {
   constructor(g) {
@@ -568,7 +614,7 @@ export class EnemyManager {
   }
   targetFor(e) { let best = null, bd = 1e9; for (const t of this.targets) { if (t.dead) continue; const d = t.pos.distanceToSquared(e.pos) * (t.hidden ? 4 : 1) * (t.prio || 1); if (d < bd) { bd = d; best = t; } } return best; }
   update(dt) {
-    this.getTargets();
+    this.getTargets(); this.laterTick(dt);
     for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; if (e.alive) e.update(dt); else { this.remove(e); } }
     if (this.dying.length) this.tickDying(dt);
     this.placeShadows();
@@ -609,5 +655,9 @@ export class EnemyManager {
   nearest(p, maxD, pred) { let be = null, bd = maxD; for (const e of this.list) { if (!e.alive || e.passive || (pred && !pred(e))) continue; const d = e.pos.distanceTo(p) - e.radius; if (d < bd) { bd = d; be = e; } } return be; }
   /** Enemy projectile: fired locally and (in a squad) also announced so every player's copy hits only its own player. */
   enemyShot(o) { this.g.projectiles.fire({ ...o, pos: o.pos.clone(), vel: o.vel.clone(), home: o.home === 'player' ? this.g.playerRef : o.home }); if (this.net) this.net.sendEShot(o); }
+  /** 0.27.4: a blast that is warned first: a ring grows on the ground for `delay` seconds (every player sees it), then it goes off. */
+  blastLater(x, y, z, r, dmg, delay, knock = 1, hex = 0xff6a4a) { this.warn(x, y, z, r, delay, hex); if (this.net) this.net.sendWarn(x, y, z, r, delay, hex); (this.later || (this.later = [])).push({ x, y, z, r, dmg, t: delay, knock }); }
+  warn(x, y, z, r, delay, hex) { const fx = this.g.fx, p = _v.set(x, y + 0.08, z); fx.ring(p, Y_UP, hex, r, delay); fx.ring(p, Y_UP, 0xffffff, r * 0.5, delay); this.warned = (this.warned || 0) + 1; }
+  laterTick(dt) { const L = this.later; if (!L || !L.length) return; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; q.t -= dt; if (q.t <= 0) { L.splice(i, 1); this.shockwave(q.x, q.y, q.z, q.r, q.dmg, q.knock); } } }
   shockwave(x, y, z, r, dmg, knock = 1) { const p = _v.set(x, y, z).clone(); this.g.combat.shockwave(p, r, dmg, { knock }); if (this.net) this.net.sendShock(x, y, z, r, dmg, knock); }
 }
