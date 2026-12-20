@@ -1,0 +1,35 @@
+// 0.27: the parts of the update that were done: meter kept on a knock-out, solid lamp posts, Aetherion's flight, Gamma Breaker's reach and
+// grounding, the web shot rate, lower fliers, tougher enemies, spawn limits.
+import { launch } from './harness.mjs';
+const t = await launch({ iwer: false, width: 320, height: 180 });
+await t.page.waitForFunction(() => window.__SV && window.__SV.ready, null, { timeout: 60000 });
+let fails = 0; const check = (n, ok, x = '') => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : '')); if (!ok) fails++; };
+const ev = (f, a) => t.page.evaluate(f, a); const J = JSON.stringify;
+await ev(() => { const S = window.__SV, g = S.game; g.settings.set('unlockAll', true); window.GO = (id) => { S.start(id, 'patrol'); g.missions.stop(); g.enemies.clear(); g.player.teleport(-259, 0, -288, 0); g.player.vel.set(0, 0, 0); g.player.invuln = 1e9; window.IN(); S.step(10); };
+  window.IN = (r = {}, l = {}, hq = [0, 0, 0, 1]) => { g.input.inject = { head: { p: [0, 1.6, 0], q: hq }, left: { p: [-0.25, 1.3, -0.35], q: [0, 0, 0, 1], ...l }, right: { p: [0.25, 1.3, -0.35], q: [0, 0, 0, 1], ...r } }; }; });
+const a = await ev(() => { const S = window.__SV, g = S.game, out = {}; window.GO('tempestforge'); g.player.ult = 63; g.respawn(); S.step(3); out.ult = g.player.ult; out.hp = g.player.hp === g.player.maxHp;
+  const l = g.cityData.lamps[0]; out.lamp = [g.collision.clear(l.x - 1, 3, l.z, l.x + 1, 3, l.z), g.collision.clear(l.x - 1, 3, l.z + 2, l.x + 1, 3, l.z + 2)];
+  S.spawn('thug', 0, 0, -8); const th = g.enemies.list.find((e) => e.kind === 'thug'); out.thugHp = th.maxHp; g.enemies.clear();
+  window.GO('tempestforge'); g.player.invuln = 1e9; const V = g.player.c.constructor, mine = [0, 1, 2, 3].map((k) => g.enemies.spawn('drone', new V(g.rig.head.x + (k - 1.5) * 3, g.rig.head.y + 6, g.rig.head.z - 12), 1)); for (const e of mine) e.maxHp = e.hp = 1e6; S.step(72 * 10); out.drones = mine.filter((e) => e.alive).map((e) => +(e.pos.y - g.rig.head.y).toFixed(1)); g.enemies.clear(); return out; });
+check('being knocked out and respawning keeps the ultimate meter where it was (63% stays 63%), with full health', a.ult === 63 && a.hp, J({ ult: a.ult }));
+check('a street lamp post is solid now (a line through it is blocked; the same line 2 m to the side is clear)', a.lamp[0] === false && a.lamp[1] === true, J(a.lamp));
+check('enemies are tougher again: a level 1 imp has 115.5 health (70 at first, 98 since 0.19)', Math.abs(a.thugHp - 115.5) < 0.01, J(a.thugHp));
+check('fliers fly lower: after 10 s around a player on the street, the four spawned here are all within about 4.5 m of head height (they used to circle up to 9 m above)', a.drones.length === 4 && a.drones.every((y) => y < 4.6 && y > -1), J(a.drones));
+const f = await ev(() => { const S = window.__SV, g = S.game, P = g.player, out = {}; window.GO('aetherion'); P.invuln = 1e9; out.max = P.maxEnergy; window.IN({ grip: 1, trigger: 1 }); S.step(45); window.IN({ grip: 1 }); S.step(40); out.hover = g.hero.hovering; const y0 = P.c.y, z0 = P.c.z;
+  const up = [Math.sin(0.25), 0, 0, Math.cos(0.25)], down = [-Math.sin(0.3), 0, 0, Math.cos(0.3)]; window.IN({ grip: 1 }, { grip: 1 }, up); S.step(110); out.climb = +(P.c.y - y0).toFixed(1); out.fwd = +(z0 - P.c.z).toFixed(1); out.speed = +P.vel.length().toFixed(1); const e0 = P.energy;
+  window.IN({ grip: 1 }, { grip: 1 }, down); S.step(72); out.vy = +P.vel.y.toFixed(1); window.IN({ grip: 1 }); S.step(60); out.stop = +Math.hypot(P.vel.x, P.vel.z).toFixed(1); out.still = g.hero.hovering; out.used = +(e0 - P.energy).toFixed(0); out.energy = P.energy >= 0; return out; });
+check('Aetherion really flies: after a boost, both grips held and looking up and ahead he climbs and travels forward at speed (not a hover); looking down he descends; back to one grip he slows to a hover; the fuel tank is 210 (was 140) and never goes below zero', f.max >= 210 && f.hover && f.climb > 4 && f.fwd > 8 && f.speed > 12 && f.vy < -3 && f.stop < 9 && f.still && f.energy, J(f));
+const gm = await ev(() => { const S = window.__SV, g = S.game, out = {}; window.GO('earthshatter'); const H = g.hero, V = g.player.c.constructor, h = g.rig.head; out.loco = [+g.player.loco.jumpMul.toFixed(2), +g.player.loco.maxJump.toFixed(1)];
+  const far = g.enemies.spawn('thug', new V(h.x, h.y, h.z - 15), 1), fl = g.enemies.spawn('drone', new V(h.x, h.y + 4, h.z - 7), 1); for (const e of [far, fl]) { e.ai = () => {}; e.maxHp = e.hp = 5000; } S.step(2); const y0 = fl.pos.y;
+  window.IN({ trigger: 1 }, { trigger: 1 }); S.step(3); g.player.energy = 100; H.clapCd = 0; H.gammaClap(); out.far = +(5000 - far.hp).toFixed(0); out.stun = +fl.stun.toFixed(1); out.grounded = H.groundings; S.step(60); out.fell = +(y0 - fl.pos.y).toFixed(1); return out; });
+check('Gamma Breaker: Gamma Clap reaches an enemy 15 m away now (the reach was 12 m), a flier caught in it is thrown down out of the air and cannot fly for 3.5 s, and his hand jumps are stronger (1.6 x 1.08)', gm.far > 10 && gm.grounded === 1 && gm.stun >= 3 && gm.fell > 2 && Math.abs(gm.loco[0] - 1.73) < 0.02, J(gm));
+const w = await ev(() => { const S = window.__SV, g = S.game; window.GO('threadrunner'); const H = g.hero; g.player.energy = g.player.maxEnergy; window.IN({ grip: 1 }); const s0 = H.shots; S.step(144); const n = H.shots - s0; const row = H.hudRows()[0]; return { n, frac: +row.frac.toFixed(2) }; });
+check('Thread Runner: web balls have a cooldown: holding the grip for 2 s fires about 8 (it was 15), and the row shows the cooldown', w.n >= 7 && w.n <= 9 && w.frac >= 0 && w.frac <= 1, J(w));
+const sd = await ev(() => { const S = window.__SV, g = S.game, P = g.player, out = {}; window.GO('threadrunner'); const H = g.hero; g.player.teleport(-259, 60, -288, 0); P.vel.set(0, 0, 0);
+  const sweep = (dz) => { let z = -0.35; const v0 = -P.vel.z, d0 = H.dashes || 0; for (let k = 0; k < 8; k++) { z += dz; window.IN({ p: [0.25, 1.3, z] }); S.step(1); } return { dashes: (H.dashes || 0) - d0, gain: +(-P.vel.z - v0).toFixed(1) }; };
+  out.noSwing = sweep(0.06); window.IN(); S.step(100); Object.defineProperty(H, 'swinging', { get: () => true, configurable: true }); P.vel.set(0, 0, 0);
+  out.forward = sweep(-0.06); window.IN(); S.step(100); P.vel.set(0, 0, 0); out.slow = sweep(0.03); window.IN(); S.step(100); P.vel.set(0, 0, 0); out.back = sweep(0.06); out.again = sweep(-0.001).dashes + sweep(0.06).dashes; delete H.swinging; return out; });
+check('Thread Runner swing dash: during a swing, a hand thrown backward at over 3.2 m/s surges you forward (about 8 m/s); not when you are not swinging, not for a forward or a slow hand, and not twice within 1.1 s (the swing itself is switched on by the test: the gesture is what is tested)',
+  sd.noSwing.dashes === 0 && sd.forward.dashes === 0 && sd.slow.dashes === 0 && sd.back.dashes === 1 && sd.back.gain > 5 && sd.again === 0, J(sd));
+check('no page errors', t.errors.length === 0, J(t.errors.slice(0, 2)));
+console.log(fails ? `FAILED ${fails}` : 'ALL PASSED'); await t.close(); process.exit(fails ? 1 : 0);

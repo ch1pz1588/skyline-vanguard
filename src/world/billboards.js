@@ -165,7 +165,7 @@ export function buildBillboards(city, renderer) {
   for (const s of city.roof.signs) {
     if (s.sx > 4) { // the bank sign faces +z
       frames.push(frameBox(s.x - s.sx / 2, s.y - s.sy / 2, s.z - s.sz / 2, s.x + s.sx / 2, s.y + s.sy / 2, s.z + s.sz / 2, [0.55, 0.44, 0.2]));
-      quads.push(quad(s.x, s.y, s.z + s.sz / 2 + 0.02, 0, 1, s.sx - 0.3, s.sy - 0.3, wideUV(bankI))); placed.push({ kind: 'bank', x: s.x, y: s.y, z: s.z }); continue;
+      quads.push(quad(s.x, s.y, s.z + s.sz / 2 + 0.02, 0, 1, s.sx - 0.3, s.sy - 0.3, wideUV(bankI))); placed.push({ kind: 'bank', x: s.x, y: s.y, z: s.z, q: [quads.length - 1, quads.length], f: [frames.length - 1, frames.length], c: [] }); continue;
     }
     const alongZ = s.sx < s.sz, i = tall(); // panel thin in x: faces +x and -x
     frames.push(frameBox(s.x - s.sx / 2, s.y - s.sy / 2, s.z - s.sz / 2, s.x + s.sx / 2, s.y + s.sy / 2, s.z + s.sz / 2));
@@ -173,7 +173,7 @@ export function buildBillboards(city, renderer) {
       if (alongZ) quads.push(quad(s.x + sg * (s.sx / 2 + 0.02), s.y, s.z, sg, 0, s.sz - 0.12, s.sy - 0.12, tallUV(i)));
       else quads.push(quad(s.x, s.y, s.z + sg * (s.sz / 2 + 0.02), 0, sg, s.sx - 0.12, s.sy - 0.12, tallUV(i)));
     }
-    placed.push({ kind: 'tall', x: s.x, y: s.y, z: s.z });
+    placed.push({ kind: 'tall', x: s.x, y: s.y, z: s.z, q: [quads.length - 2, quads.length], f: [frames.length - 1, frames.length], c: [] });
   }
   // which boxes have another box on top of them (so rooftop billboards go only on real roofs)
   const covered = new Set();
@@ -196,7 +196,7 @@ export function buildBillboards(city, renderer) {
           const px = axisX ? fx : along, pz = axisX ? along : fz;
           if (axisX) frames.push(frameBox(fx + (nx > 0 ? 0.02 : -0.32), y - H / 2 - 0.3, along - W / 2 - 0.3, fx + (nx > 0 ? 0.32 : -0.02), y + H / 2 + 0.3, along + W / 2 + 0.3));
           else frames.push(frameBox(along - W / 2 - 0.3, y - H / 2 - 0.3, fz + (nz > 0 ? 0.02 : -0.32), along + W / 2 + 0.3, y + H / 2 + 0.3, fz + (nz > 0 ? 0.32 : -0.02)));
-          const i = ad(); quads.push(quad(px + nx * 0.34, y, pz + nz * 0.34, nx, nz, W, H, wideUV(i))); placed.push({ kind: 'wall', x: px, y, z: pz, ad: WIDE_IDS[i] });
+          const i = ad(); quads.push(quad(px + nx * 0.34, y, pz + nz * 0.34, nx, nz, W, H, wideUV(i))); placed.push({ kind: 'wall', x: px, y, z: pz, ad: WIDE_IDS[i], q: [quads.length - 1, quads.length], f: [frames.length - 1, frames.length], c: [] });
         }
       }
     }
@@ -213,6 +213,7 @@ export function buildBillboards(city, renderer) {
         || city.roof.tanks.some((t) => Math.abs(t.y - b.y1) < 1 && t.x + t.r > bx0 - 0.5 && t.x - t.r < bx1 + 0.5 && t.z + t.r > bz0 - 0.5 && t.z - t.r < bz1 + 0.5)
         || city.roof.spires.some((s) => Math.abs(s.y - b.y1) < 1 && Math.abs(s.x - (bx0 + bx1) / 2) < s.base / 2 + W / 2 && Math.abs(s.z - (bz0 + bz1) / 2) < s.base / 2 + W / 2);
       if (W < 8 || hitsProp) continue;
+      const f0 = frames.length, c0 = colliders.length, q0 = quads.length;
       frames.push(frameBox(bx0, base - 0.2, bz0, bx1, base + H + 0.2, bz1, [0.24, 0.25, 0.28]));
       colliders.push([bx0, base - 0.2, bz0, bx1, base + H + 0.2, bz1]);
       for (const s of [-1, 1]) { // two posts under the board
@@ -220,7 +221,7 @@ export function buildBillboards(city, renderer) {
         frames.push(frameBox(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], [0.3, 0.3, 0.32])); colliders.push([...p0, ...p1]);
       }
       const i = ad(); const px = axisX ? edge + nx * 0.27 : mid, pz = axisX ? mid : edge + nz * 0.27;
-      quads.push(quad(px, y, pz, nx, nz, W, H, wideUV(i))); placed.push({ kind: 'roof', x: px, y, z: pz, ad: WIDE_IDS[i] });
+      quads.push(quad(px, y, pz, nx, nz, W, H, wideUV(i))); const roofAd = { kind: 'roof', x: px, y, z: pz, ad: WIDE_IDS[i], q: [q0, q0 + 2], f: [f0, frames.length], c: colliders.slice(c0) }; placed.push(roofAd);
       // the back of the board shows another ad to the roofs behind
       const j = ad(); quads.push(quad(axisX ? edge - nx * 0.27 : mid, y, axisX ? mid : edge - nz * 0.27, -nx, -nz, W, H, wideUV(j)));
     }
@@ -229,5 +230,6 @@ export function buildBillboards(city, renderer) {
   // took turns being in front: the flicker. polygonOffset tells the graphics card to treat the pictures as nearer, at any distance (0.19)
   const mat = new THREE.MeshBasicMaterial({ map: billboardAtlas(renderer), fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   const mesh = new THREE.Mesh(mergeGeometries(quads), mat); mesh.name = 'billboards'; mesh.frustumCulled = false;
-  return { mesh, frames: frames.length ? mergeGeometries(frames) : null, colliders, placed };
+  const offs = (list) => { const o = [0]; for (const q of list) o.push(o[o.length - 1] + q.attributes.position.count); return o; };
+  return { mesh, frames: frames.length ? mergeGeometries(frames) : null, colliders, placed, qOff: offs(quads), fOff: offs(frames) };
 }

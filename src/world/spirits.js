@@ -65,7 +65,7 @@ export class Spirits {
 
   /** A spot for each world spirit, from the generated city. */
   placeFor(id) {
-    const g = this.g, C = g.cityData, blds = C.boxes.filter((b) => b.kind === 'bld');
+    const g = this.g, C = g.cityData, blds = C.boxes.filter((b) => b.kind === 'bld' && !b.gone);
     switch (id) {
       case 'threadrunner': return new THREE.Vector3(LANDMARKS.launch.x + 5.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z - 3.5); // at gorilla head height
       case 'dealer': return new THREE.Vector3(LANDMARKS.launch.x - 5.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z - 3.5); // on the HQ roof with the other starting spirits (0.26)
@@ -105,7 +105,7 @@ export class Spirits {
   onEnemyDown(e) {
     if (e.kind === 'titan') { const p = e.pos.clone(); p.y = Math.max(2, p.y); setTimeout(() => this.earn('earthshatter', p, '(boss spirit)'), 2200); return; }
     if (Save.data.found.razorback || Save.data.spirits.razorback) return;
-    Save.data.wildKills = (Save.data.wildKills || 0) + 1; const chance = e.kind === 'brute' ? 0.2 : 0.035;
+    Save.data.wildKills = (Save.data.wildKills || 0) + 1; const chance = e.kind === 'brute' || e.kind === 'ram' ? 0.2 : 0.035;
     if (Math.random() < chance || Save.data.wildKills >= 30) this.earn('razorback', e.pos.clone().setY(Math.max(1.4, e.pos.y + 1)), '(it broke free!)');
   }
   onMissionWon(m) { if (m && m.id === 'bank') this.earn('bastion', this.g.rig.head.clone().add(_a.copy(this.g.rig.headDir).setY(0).normalize().multiplyScalar(3)), '(challenge reward)'); }

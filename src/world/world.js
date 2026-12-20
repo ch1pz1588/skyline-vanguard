@@ -15,14 +15,14 @@ import { CITY_ONLY } from '../config/tuning.js';
 import { clamp } from '../core/util.js';
 
 export const REGIONS = {
-  city: { name: 'Skyline City', sub: 'Sunny streets, rooftops and your headquarters', fog: 0xb4cde8, dens: 0.0017, day: 1, mood: 'city', foes: ['thug', 'drone'], tint: null },
-  ruins: { name: 'The Shattered District', sub: 'What is left after the last battle', fog: 0xb0a292, dens: 0.0028, day: 0.7, mood: 'ruins', foes: ['brute', 'thug'], tint: 0xc0a890, beacon: [-1000, 30] },
+  city: { name: 'Skyline City', sub: 'Sunny streets, rooftops and your headquarters', fog: 0xb4cde8, dens: 0.0017, day: 1, mood: 'city', foes: ['thug', 'drone', 'thug', 'drone', 'hexer', 'ram'], tint: null },
+  ruins: { name: 'The Shattered District', sub: 'What is left after the last battle', fog: 0xb0a292, dens: 0.0028, day: 0.7, mood: 'ruins', foes: ['brute', 'thug', 'ram'], tint: 0xc0a890, beacon: [-1000, 30] },
   forest: { name: 'Greenveil Forest', sub: 'Endless trees to climb', fog: 0x9cc3a4, dens: 0.0024, day: 0.95, mood: 'forest', foes: ['drone', 'thug'], tint: 0x9ad890, beacon: [-14, 1060] },
   volcano: { name: 'Mount Cinder', sub: 'Lava, ash and the old Foundry', fog: 0x8a5c4a, dens: 0.0026, day: 0.45, mood: 'volcano', foes: ['brute', 'drone'], tint: 0xff9a66, beacon: [800, 46] },
   ice: { name: 'Frostfang Peaks', sub: 'Frozen mountains above the clouds', fog: 0xcfe0f2, dens: 0.0021, day: 1, mood: 'ice', foes: ['drone', 'thug'], tint: 0xb4dcff, beacon: [-26, -1060] },
   lab: { name: 'Helix Research Campus', sub: 'A laboratory that never sleeps', fog: 0xa4d0dc, dens: 0.002, day: 0.9, mood: 'lab', foes: ['drone'], tint: 0x9af4ff, beacon: [726, -690] },
   alien: { name: 'Crash Site Zeta', sub: 'Something fell from the sky. Gravity is weaker here', fog: 0x5e4680, dens: 0.0027, day: 0.35, mood: 'alien', foes: ['drone', 'brute'], tint: 0xd09cff, grav: 0.5, beacon: [640, 760] },
-  under: { name: 'The Undervault', sub: 'A sealed facility beneath the hills', fog: 0x0e1218, dens: 0.011, day: 0, mood: 'under', foes: ['thug', 'brute'], tint: 0xa0a0c0, beacon: [-640, 548] },
+  under: { name: 'The Undervault', sub: 'A sealed facility beneath the hills', fog: 0x0e1218, dens: 0.011, day: 0, mood: 'under', foes: ['thug', 'brute', 'hexer'], tint: 0xa0a0c0, beacon: [-640, 548] },
   portal: { name: 'The Old Stones', sub: 'A ring of stones around a strange light', fog: 0x8c86a8, dens: 0.0028, day: 0.6, mood: 'ruins', foes: ['thug', 'drone'], tint: 0xc0b0ff, beacon: [-708, -720] },
   dimension: { name: 'The Veil', sub: 'A dimension of floating islands. Fall, and it sends you back', fog: 0x3a1048, dens: 0.0042, day: 0.15, mood: 'dimension', foes: ['thug'], tint: 0xe080ff, beacon: [6000, 0] },
 };

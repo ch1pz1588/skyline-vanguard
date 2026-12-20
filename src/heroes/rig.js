@@ -179,25 +179,27 @@ function addHand(B, spec, side, toMesh, wristBone, newBone, shift = V()) {
     const a = prev.clone(), b = prev.clone().addScaledVector(tDir, L); const r = THUMB.r * RF * k * (j === 0 ? 1.15 : 1 - j * 0.07);
     B.add(G.capsule, bi, j === 0 ? palmC : side2(fingC, plateC), { m: at(M(a.clone().add(b).multiplyScalar(0.5), qFrom(tDir), V(r, L * 0.5, r))) });
     if (j === 2 && monkey) B.add(G.sphere, bi, shade(spec.skin, 0.7), { m: at(ell(b.clone().addScaledVector(tDir, -0.008).add(V(0.006 * s, 0, 0)), 0.006, 0.008, 0.008)) });
-    if (j === 2 && spec.style === 'talons') B.add(G.cone, bi, 0xf2e8cf, { m: at(M(b.clone().addScaledVector(tDir, 0.02), qFrom(tDir), V(0.009, 0.046, 0.0075))) });
     prev = b; parent = bi;
   }
   bones.push(tb); tips.push({ off: tDir.clone().multiplyScalar(THUMB.L[2] * k), r: THUMB.r * RF * k * 0.86 });
   for (const f of FINGERS) {
-    const fb = []; let par = wristBone, y = f.y * k; const fz = f.z * k * W;
+    const fb = []; let par = wristBone, y = f.y * k; const fz = f.z * k * W, claw = spec.style === 'talons' && FINGERS.indexOf(f) < 3; // (0.27: exactly three claws a hand: index, middle and ring finger)
     for (let j = 0; j < 3; j++) {
       const L = f.L[j] * k, bi = newBone(par, j === 0 ? base(0.004, f.y * k, fz) : V(0, -f.L[j - 1] * k, 0)); fb.push(bi);
       const r = f.r * RF * k * (1 - j * 0.07);
       B.add(G.capsule, bi, side2(fingC, plateC), { m: at(M(V(0.004 * s, y - L / 2, fz), null, V(r, L * 0.5 + r * 0.1, r))) });
       if (!monkey && j < 2) B.add(G.slab, bi, plateC, { m: at(M(V(0.004 * s + r * 0.62 * s, y - L * 0.5, fz), null, V(r * 0.9, L * 0.7, r * 1.7))) }); // armour plate on the back of the finger
       if (spec.style === 'plate') B.add(G.slabLo, bi, spec.trim, { m: at(M(V(0.004 * s + r * 0.5 * s, y - L * (j === 2 ? 0.3 : 0.5), fz), null, V(r * 1.25, L * 0.2, r * 2.12))) }); // a bronze band round the back of every finger joint
-      if (j === 2 && spec.style === 'talons') { const tq = new THREE.Quaternion().setFromAxisAngle(Zax, s * 0.4).multiply(new THREE.Quaternion().setFromAxisAngle(Xax, Math.PI)); B.add(G.cone, bi, 0xf2e8cf, { m: at(M(V(-0.004 * s, y - L - 0.022, fz), tq, V(0.009, 0.05, 0.0072))) }); }
+      if (j === 2 && claw) { // a long hooked bone claw: a thick root growing out of the fingertip and a thinner point bent in towards the palm
+        const flip = new THREE.Quaternion().setFromAxisAngle(Xax, Math.PI), q1 = new THREE.Quaternion().setFromAxisAngle(Zax, -s * 0.3).multiply(flip), q2 = new THREE.Quaternion().setFromAxisAngle(Zax, -s * 0.95).multiply(flip);
+        B.add(G.cone, bi, 0xf2e8cf, { m: at(M(V(0.003 * s, y - L - 0.03, fz), q1, V(0.0125, 0.07, 0.0098))) }); B.add(G.cone, bi, 0xfff6e2, { m: at(M(V(-0.018 * s, y - L - 0.071, fz), q2, V(0.0084, 0.042, 0.0068))) });
+      }
       if (j === 2 && spec.style === 'stone') B.add(G.gem, bi, spec.trim, { m: at(ell(V(0.008 * s, y - L * 0.5, fz), r * 0.8, L * 0.55, r * 0.95)) });
       if (j === 2 && monkey) B.add(G.sphere, bi, shade(spec.skin, 0.7), { m: at(ell(V(0.01 * s, y - L * 0.6, fz), 0.0045, 0.008, 0.007)) }); // nails
       y -= L; par = bi;
     }
     bones.push(fb); const L2 = f.L[2] * k, r2 = f.r * RF * k * 0.86;
-    tips.push(spec.style === 'talons' ? { off: V(-0.008 * s, -L2 - 0.045, 0), r: 0.006 } : { off: V(0, -L2 - r2 * 0.1, 0), r: r2 });
+    tips.push(claw ? { off: V(-0.03 * s, -L2 - 0.078, 0), r: 0.006 } : { off: V(0, -L2 - r2 * 0.1, 0), r: r2 });
   }
   // glove styles (rigid on the palm)
   const st = spec.style;

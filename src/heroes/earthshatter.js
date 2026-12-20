@@ -22,7 +22,7 @@ const C = {
   poundSpeed: 1.5, poundCd: 2.2, poundCost: 12, poundDmg: 70, poundR: 6, // Ground Pound
   charge: 1.0, slamSpeed: 2.0, raised: -0.08, quakeDmg: 60, quakeDmgK: 90, quakeR: 9, quakeRK: 4, quakeCd: 6, quakeCost: 28, // Earthquake Charge
   together: 0.3, worldDmg: 240, worldR: 22, // Worldbreaker (now the opening slam of Gamma Overload, at overSlam of this damage)
-  clapApart: 0.42, clapDist: 0.2, clapSpeed: 1.4, clapCd: 3.5, clapCost: 18, clapDmg: 95, clapRange: 12, clapCone: 36, clapRage: 1.6, // Gamma Clap
+  clapApart: 0.42, clapDist: 0.2, clapSpeed: 1.4, clapCd: 3.5, clapCost: 18, clapDmg: 95, clapRange: 17, clapCone: 36, clapRage: 1.6, // Gamma Clap
   overload: 14, overSlam: 0.6, overDmg: 0.3, overRamp: 0.05, overMax: 0.9, overArmor: 0.2, // Gamma Overload
 };
 const AURA = new THREE.IcosahedronGeometry(0.1, 1);
@@ -37,10 +37,15 @@ export class Earthshatter extends KitHero {
   }
   get customUlt() { return true; } // Worldbreaker is the all-four gesture (tick), not hold-Y
   get ultHint() { return 'all 4, fists together, slam'; }
+  /** 0.27: he is a size bigger than every other hero (hands, arms, the body other players see, and the spheres enemy shots are tested
+   *  against), and bigger again while Gamma Overload runs. He is back to his usual size the moment it ends. */
+  bodySize() { return this.overloadT > 0 ? 1.6 : 1.2; }
   enter() { super.enter(); if (!this.reticle) this.reticle = new ChargeReticle(this.g, this.pal.glow); }
   exit() { super.exit(); if (this.reticle) { this.reticle.dispose(); this.reticle = null; } }
   /** The rage meter (always on his display), with the seconds of Gamma Overload left in front of it while that runs. */
   hudMeter() { const r = this.pstate.rage || 0, o = this.overloadT > 0 ? `OVERLOAD ${Math.ceil(this.overloadT)}s  ` : ''; return { label: o + (r > 95 ? 'MAX RAGE' : `Rage ${Math.round(r)}%`), frac: r / 100, hex: this.overloadT > 0 ? GAMMA : 0xff6a2a }; }
+  /** 0.27: a flier he hits is knocked out of the air: thrown downward and unable to fly for t seconds (a stunned flier falls). */
+  ground(e, t) { if (!e.alive || e.kind !== 'drone') return; e.vel.y = Math.min(e.vel.y, -14); e.stunFor(t); this.groundings = (this.groundings || 0) + 1; }
   get over() { return this.overloadT > 0; }
   /** Bit 32: Gamma Overload is running (other players see him bigger). */
   propBits() { return this.over ? 32 : 0; }
@@ -57,6 +62,7 @@ export class Earthshatter extends KitHero {
   meleeMul(i) { return (this.def.basic.melee || 2) * (this.g.input.hands[i].triggerHeld ? 1.35 : 1) * (this.pimpl && this.pimpl.melee ? this.pimpl.melee(this, this.pstate) : 1); }
   tick(dt) {
     super.tick(dt); const g = this.g, P = g.player; this.poundCd -= dt; this.quakeCd -= dt; this.clapCd -= dt; crackTick(dt); this.overloadTick(dt);
+    { const s = this.bodySize(); for (const gl of this.gloves) gl.scale.setScalar(s); if (this.arms) this.arms.scale = s; }
     this.four.update(dt, false); const all4 = this.four.held; // (no warning: the same charge also powers the Earthquake)
     if (all4) { this.quakeGesture(); this.clapArmed = false; this.closing = false; } else { this.raised = false; this.clapGesture(); }
     for (let i = 0; i < 2; i++) { this.punchCd[i] -= dt; if (!all4) { this.seismic(i); this.pound(i); } this.wasTouch[i] = !!(P.contacts[i] && P.contacts[i].touch); }
@@ -88,9 +94,9 @@ export class Earthshatter extends KitHero {
     const g = this.g, P = g.player, L = g.rig.hands[0], R = g.rig.hands[1]; this.clapCd = C.clapCd; this.clapArmed = false; this.closing = true; P.energy -= C.clapCost; // (closing stays up for this frame so the clap is not also read as a punch)
     const full = (this.pstate.rage || 0) >= 99.5, mul = full ? C.clapRage : 1, range = C.clapRange + (full ? 4 : 0), hex = this.fxHex, E = el('force');
     const o = _o.copy(L.pos).add(R.pos).multiplyScalar(0.5), dir = _d.copy(g.rig.headDir); dir.y *= 0.5; dir.normalize(); const pw = C.clapDmg * mul * this.pow({ slot: 3 }); let n = 0, best = 0;
-    inCone(g, o, dir, range, C.clapCone, (e, d) => { const f = 1 - 0.6 * Math.min(1, d / range), dealt = strike(this, e, pw * f, e.pos, E, { knock: _a.copy(dir).multiplyScalar((18 - 9 * Math.min(1, d / range)) * (this.over ? 1.4 : 1)).setY(5) }); if (e.alive) e.stunFor(full ? 1.2 : 0.5); n++; best = Math.max(best, dealt); });
+    inCone(g, o, dir, range, C.clapCone, (e, d) => { const f = 1 - 0.6 * Math.min(1, d / range), dealt = strike(this, e, pw * f, e.pos, E, { knock: _a.copy(dir).multiplyScalar((18 - 9 * Math.min(1, d / range)) * (this.over ? 1.4 : 1)).setY(5) }); if (e.alive) e.stunFor(full ? 1.2 : 0.5); this.ground(e, 3.5); n++; best = Math.max(best, dealt); });
     if (full) this.pstate.rage = 30; // (spent after the wave has hit, so the wave itself carries the full-rage strength)
-    for (const q of [0.5, 1.8, 3.6, 6, 9, 12.5]) if (q < range) this.waves.push({ c: o.clone().addScaledVector(dir, q), n: dir.clone(), r: 0.7 + q * Math.tan(C.clapCone * RAD) * 0.85, t: q / 45, hex: q > 5 ? 0xffffff : hex });
+    for (const q of [0.5, 1.8, 3.6, 6, 9, 12.5, 16, 20]) if (q < range) this.waves.push({ c: o.clone().addScaledVector(dir, q), n: dir.clone(), r: 0.7 + q * Math.tan(C.clapCone * RAD) * 0.85, t: q / 45, hex: q > 5 ? 0xffffff : hex });
     g.fx.flash(o, hex, full ? 3 : 1.8, 0.14); g.fx.burst(o, 0xffffff, 18, 9, 0.07, 0.3); g.sfx.play('stomp', o, 1, 1.9); g.sfx.play('whoosh', o, 0.9, 0.6);
     P.shake = Math.max(P.shake, full ? 0.9 : 0.5); g.input.pulse(0, 1, 140); g.input.pulse(1, 1, 140); if (full) g.hud && g.hud.toast('RAGE CLAP', 0xff6a2a, 1);
     this.claps++; this.lastClap = { n, best: +best.toFixed(1), full, range };
@@ -100,7 +106,7 @@ export class Earthshatter extends KitHero {
     const g = this.g, w = g.rig.hands[i], h = g.input.hands[i]; if (!w.present || !h.triggerHeld || this.punchCd[i] > 0 || !g.player.handFree(i) || this.closing) return;
     const m = handMotion(g, i, this.m); if (m.sp < C.punchSpeed || m.fwd < C.punchFwd) return; // a punch: fast, and forward
     this.punchCd[i] = C.punchCd; const dir = _d.copy(w.rel).normalize(); dir.y *= 0.5; dir.normalize(); const o = _o.copy(w.pos), hex = this.fxHex, E = el('earth'), kn = this.over ? 19 : 13;
-    inCone(g, o, dir, C.punchRange, C.punchCone, (e, d) => { const f = 1 - 0.45 * Math.min(1, d / C.punchRange); strike(this, e, C.punchDmg * f * this.pow({ slot: 1 }), e.pos, E, { knock: _a.copy(dir).multiplyScalar(kn).setY(4) }); if (e.alive) e.stunFor(0.6); });
+    inCone(g, o, dir, C.punchRange, C.punchCone, (e, d) => { const f = 1 - 0.45 * Math.min(1, d / C.punchRange); strike(this, e, C.punchDmg * f * this.pow({ slot: 1 }), e.pos, E, { knock: _a.copy(dir).multiplyScalar(kn).setY(4) }); if (e.alive) e.stunFor(0.6); this.ground(e, 2); });
     for (const k of [0.8, 2.2, 3.8]) g.fx.ring(_c.copy(o).addScaledVector(dir, k), dir, k > 3 ? 0xffffff : hex, 0.5 + k * 0.35, 0.3);
     g.fx.burst(_c.copy(o).addScaledVector(dir, 1.2), 0xa89c8c, 16, 8, 0.1, 0.45); g.fx.flash(o, hex, 1.2, 0.1);
     g.sfx.play('stomp', o, 0.9, 1.1); g.input.pulse(i, 1, 90); g.player.shake = Math.max(g.player.shake, 0.35); this.punches++;

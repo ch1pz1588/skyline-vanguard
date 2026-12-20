@@ -50,7 +50,7 @@ for (let k = 0; k < 5; k++) { await ev(() => { const H = window.__SV.game.hero; 
 const b1 = await ev(() => +window.__SV.game.hero.overBonus().toFixed(3)); await ev(() => { window.__SV.game.hero.pstate.t = -99; }); await step(200); const b2 = await ev(() => +window.__SV.game.hero.overBonus().toFixed(3));
 check('Gamma Overload: the damage bonus climbs while he keeps fighting (about +5% a second) and stops climbing when he does not', b1 > b0 + 0.15 && b2 <= b1 + 0.11 && b2 <= 0.9, J({ b0, b1, b2 }));
 await step(72 * 8); o = await ev(() => { const H = window.__SV.game.hero; return { t: H.overloadT, scale: H.gloves[0].scale.x, bonus: H.overBonus(), buffs: H.buffs.length }; });
-check('Gamma Overload: when the 14 s are up he is back to normal size and strength, and nothing is left behind', o.t === 0 && o.scale === 1 && o.bonus === 0 && o.buffs === 0, J(o));
+check('Gamma Overload: when the 14 s are up he is back to his normal size (1.2 since 0.27: he is a size bigger than the others) and strength, and nothing is left behind', o.t === 0 && o.scale === 1.2 && o.bonus === 0 && o.buffs === 0, J(o));
 
 // ================================================================= RAZORBACK
 await hero('razorback');

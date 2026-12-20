@@ -123,6 +123,7 @@ await inj({ grip: 1 }); await step(20); await sky(); let flew = false; for (let 
 tf = await TF(); check('Tempest Forge: shaking or swinging the hammer does not twirl it, start flight or throw it', !flew && tf.wielded, JSON.stringify({ flew, tf }));
 await inj({ grip: 1 }); await step(20); await sky(); await whirl(1); await punch(1); await inj({ grip: 1, p: [0.3, 1.45, -0.8] }); await step(100); s = await st(); tf = await TF();
 check('Tempest Forge: twirl (A), then punch = flight the way you punch', tf.flying && s.speed > 12 && s.pos[2] > 45 && s.pos[1] > 160, JSON.stringify({ flying: tf.flying, speed: s.speed, pos: s.pos }));
+check('0.27: Tempest Forge flies faster: 31 m/s with the arm right out (it was 25)', s.speed > 29 && s.speed < 33, JSON.stringify({ speed: s.speed }));
 // the flight, as the player's recording of 18 Dec shows it: "charge it up just like the throw", then make the throw and do not let go: "you follow the hammer"
 await inj({ grip: 1 }); await step(20); await sky(); await inj({ grip: 1, trigger: 1 }); await step(5); for (let k = 0; k < 8; k++) { await inj({ grip: 1, trigger: 1, p: [0.3, 1.45, -0.3 - k * 0.07] }); await step(1); } await inj({ grip: 1, trigger: 1, p: [0.3, 1.45, -0.8] }); await step(30); const early = (await TF()).flying;
 await inj({ grip: 1 }); await step(20); await sky(); const shd0 = await ev(() => window.__SV.game.hero.shards.made);

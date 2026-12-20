@@ -17,7 +17,7 @@ export const T = {
   xp: { base: 60, exp: 1.5, levelCap: 30, hpPerLevel: 0.08, dmgPerLevel: 0.07 },
   threadrunner: {
     range: 95, assistCone: 16, reelSpeed: 13, minLen: 4, pump: 7, maxSpeed: 50, releaseBoost: 1.07,
-    rapidRate: 7.5, rapidDamage: 9, rapidCost: 1.2, rapidCone: 9, rapidRange: 48, rapidSpeed: 70,
+    rapidRate: 4, rapidDamage: 9, rapidCost: 1.2, rapidCone: 9, rapidRange: 48, rapidSpeed: 70,
     snareCost: 28, snareCooldown: 7, snareRadius: 4.8, snareStun: 3.5, snareSpeed: 46,
     yankCost: 16, yankCooldown: 5, yankRange: 55, yankDamage: 30, yankStun: 1.8,
     kickCost: 20, kickCooldown: 3.5, kickRange: 55, kickSpeed: 42, kickDamage: 55,
@@ -31,13 +31,14 @@ export const T = {
   },
   aetherion: {
     // Dual Energy Cannons: each trigger fires its own hand (hold to keep firing)
+    flySpeed: 17, flyAccel: 2.2, // 0.27: both grips while hovering = fly where you look
     airRate: 1.3, airDamage: 1.15, dashFwd: 17, dashUp: 3, landR: 4, landDmg: 28, landMin: 2.5, // 0.20: in the air the cannons fire 30% faster and each bolt hits 15% harder; a boost in the air goes forward; landing after a flight makes a small shockwave
     boltSpeed: 78, boltDamage: 13, fireRate: 5.5, boltRange: 90, aimSnap: 3.5, // aimSnap: degrees off the crosshair a shot still bends onto an enemy (aim assist)
     sightDist: 2.6, sightSize: 0.52, // each hand's crosshair floats this far in front of its palm, this wide (metres)
     // Aerial Boost: hold Grip + Trigger on a hand; launches when the charge fills
     boostCharge: 0.4, boostUp: 12.5, boostFwd: 4.5, boostCost: 22, boostCooldown: 0.8, thrustTime: 0.28,
     // Hover: hold Grip in the air after a boost; drains energy; refills on the ground, or after a pause in the air
-    hoverCost: 24, hoverDrag: 0.7, regenDelay: 1.2, groundRegen: 48, airRegen: 14, hoverRestart: 25,
+    hoverCost: 16, hoverDrag: 0.7, regenDelay: 1.2, groundRegen: 48, airRegen: 14, hoverRestart: 25,
     // Cosmic Missile Barrage: hands together (within ultTogether metres), hold both grips + both triggers until the big crosshair turns red, then push both hands forward
     ultTogether: 0.42, ultCharge: 1.1, pushDist: 0.18, ultTime: 3.2, ultRate: 0.075, missileDamage: 42, missileRadius: 4, missileSpeed: 40, lockCone: 32, lockRange: 110, maxLocks: 6,
   },
@@ -62,17 +63,26 @@ export const T = {
     pullDist: 0.16, groundPush: 11, groundPushMax: 3.4, ultFrom: 0.7, ultRamp: 0.33, ultRampMax: 2, ultKnock: 7, ultTime: 6, ultDps: 320, ultWidth: 0.9, ultRange: 150, ultGravity: 0.3,
   },
   enemy: {
-    hpMul: 1.4, bossHpMul: 1.15, // 0.19: enemies last longer (asked for: 'more durable, not damage sponges'). Players' damage is unchanged
+    hpMul: 1.65, bossHpMul: 1.3, // 0.19: enemies last longer (asked for: 'more durable, not damage sponges'). Players' damage is unchanged
     drone: { hp: 38, speed: 9, fire: 2.1, boltSpeed: 26, damage: 9, xp: 14, credits: 10, radius: 0.55 },
     thug: { hp: 70, speed: 3.6, fire: 1.7, boltSpeed: 38, damage: 7, xp: 20, credits: 14, radius: 0.5 },
     brute: { hp: 260, speed: 6.2, slam: 3.2, damage: 22, xp: 55, credits: 40, radius: 0.9 },
+    // 0.27: two new demons. Ramhorn: a heavy that lowers its head, charges in a straight line and throws you back. Hexer: a caster that keeps its distance,
+    // blinks away when you get close and sends one slow hex orb that follows you and bursts.
+    ram: { hp: 340, speed: 3.6, charge: 17, chargeRange: 18, windup: 0.85, chargeTime: 1.5, damage: 24, knock: 2.3, xp: 60, credits: 44, radius: 0.95 },
+    hexer: { hp: 52, speed: 5.4, near: 17, far: 30, blinkAt: 8, blinkCd: 5, cast: 1.1, fire: 3.4, boltSpeed: 14, damage: 15, xp: 26, credits: 18, radius: 0.5 },
     titan: { hp: 4200, xp: 1400, credits: 1500 },
+    wreck: { hp: 1, xp: 0, credits: 0, radius: 0.6 },
     dummy: { hp: 320, xp: 0, credits: 0, radius: 0.5 },
     rival: { hp: 100, xp: 0, credits: 0, radius: 0.42 }, // the stand-in for another player in a Battle Hub battle
     chest: { hp: 1, xp: 40, credits: 0, radius: 0.5 }, // treasure chests (world/chests.js)
     crystal: { hp: 150, xp: 6, credits: 0, chips: 32, perHit: 2, radius: 0.8, respawn: 75 }, // chip crystals to mine (chips: burst when it breaks, perHit: each hit)
     levelScale: 0.12, dmgScale: 0.06, sightRange: 42, hearRange: 14,
   },
+  // 0.27: what can be wrecked. Cars: 240 health, blow up (hurting demons within 5 m), a burnt shell for 14 s, a new car drives in after 45 s.
+  // Buildings: 1,400 health plus 20 a metre of height, come down in 1.8 s to rubble you can walk over. Nothing within safeR metres of the
+  // headquarters (where you start) can be damaged. punchSpeed: how fast a hand must be going INTO a wall or a car door for it to count as a punch.
+  destruct: { carHp: 240, carRespawn: 45, husk: 14, carBlast: 70, carBlastR: 5, bldHp: 1400, bldHpPerM: 20, fallTime: 1.8, rubble: 0.45, safeR: 80, punchSpeed: 4, reach: 0.3, minR: 1.5 },
   mission: { eventEvery: 55, eventRadius: 160 },
   comfort: { vignetteStart: 9, vignetteFull: 38 },
 };

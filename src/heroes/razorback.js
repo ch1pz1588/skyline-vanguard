@@ -33,9 +33,9 @@ export class Razorback extends KitHero {
     super(g, id); this.slashCd = [0, 0]; this.pounceCd = 0; this.ref = [null, null]; this.pounce = null; this.combo = 0; this.comboT = 0; this.lastSide = -1; this.comboCd = [0, 0];
     this.momentum = 0; this.momT = 0; this.four = new FourCharge(this, C.charge); this.crossed = false; this.frenzyT = 0; this.reticle = null; this.m = {}; this.place = [{}, {}];
     this.slashes = 0; this.pounces = 0; this.rends = 0; this.frenzies = 0; this.flurry = null; this.flurryHits = 0; this.bank = C.healBank; this.healed = 0; this.blades = [];
-    // Berserker Unleashed: three blades of light over the talons of each hand, shown only while it runs
-    // (they ride over the back of the hand, side by side across the knuckles, fanned a little, reaching past the fingertips)
-    for (let i = 0; i < 2; i++) { const grp = new THREE.Group(), s = i === 0 ? -1 : 1; grp.visible = false; for (let k = -1; k <= 1; k++) { const m = new THREE.Mesh(BLADE, glowMat(k ? 0xff4b3a : 0xffb0a0, 0.9)); m.position.set(s * 0.03, -0.17, k * 0.027); m.rotation.x = -k * 0.13; grp.add(m); } this.hands[i].mesh.add(grp); this.blades.push(grp); }
+    // Berserker Unleashed: his three claws blaze. A long hooked blade of red light runs out from each claw (0.27: they follow the three
+    // claws now, one from each of the three clawed fingertips, bent the way the claws bend), shown only while it runs
+    for (let i = 0; i < 2; i++) { const grp = new THREE.Group(), s = i === 0 ? -1 : 1; grp.visible = false; for (let k = -1; k <= 1; k++) { const m = new THREE.Mesh(BLADE, glowMat(k ? 0xff4b3a : 0xffb0a0, 0.9)); m.position.set(-s * 0.02, -0.2, -0.0085 + k * 0.019); m.rotation.x = -k * 0.1; m.rotation.z = s * 0.3; grp.add(m); } this.hands[i].mesh.add(grp); this.blades.push(grp); }
   }
   get customUlt() { return true; } // Apex Frenzy is the all-four gesture (tick), not hold-Y
   get ultHint() { return 'all 4, cross arms, pull apart'; }

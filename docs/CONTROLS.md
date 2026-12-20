@@ -82,6 +82,17 @@ Hand tracking (no controllers) also works: pinch = trigger, fist = grip, thumb +
 
 ## The six heroes
 
+### 0.27: what changed
+
+- **Aetherion:** while hovering (one grip), hold BOTH grips with no triggers to fly where you look (up to 17 m/s). Look up to climb, down to descend. One grip is still the hover. The tank is half as big again.
+- **Thread Runner:** web balls fire 4 a second, and the Web Shooters row shows the next one loading. While swinging, throw a hand backward for a dash forward (once every 1.1 s).
+- **Dealer:** right trigger with the right grip OPEN charges a card in the right hand; let go to throw it. Left trigger does the same for the left hand, as before. The staff is 1.9 m.
+- **Gamma Breaker:** bigger (and a bigger target). Gamma Clap reaches 17 m. His punch and clap knock fliers out of the air.
+- **Tempest Forge:** flight is faster (31 m/s with the arm right out).
+- **Razorback:** three hooked claws on each hand.
+- **Cars and buildings:** punch INTO the side of a car or a wall (4 m/s or more), shoot it, or blow something up beside it. Cars: 240 health. Buildings: 1,400 plus 20 a metre. Nothing within 80 m of the headquarters can be damaged.
+- **New demons:** a Ramhorn lowers its head before it charges: step aside. A Hexer's orb is slow: keep moving, or get within 8 m and it blinks away.
+
 ### 0.26: Dealer
 
 * **Explosive Staff:** hold the right grip (the staff appears in your right hand) and swing it into enemies. Hits in a row build explosive energy; a hit about half a second after the last one is a timed hit.
