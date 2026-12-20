@@ -43,7 +43,7 @@ export class Earthshatter extends KitHero {
   enter() { super.enter(); if (!this.reticle) this.reticle = new ChargeReticle(this.g, this.pal.glow); }
   exit() { super.exit(); if (this.reticle) { this.reticle.dispose(); this.reticle = null; } }
   /** The rage meter (always on his display), with the seconds of Gamma Overload left in front of it while that runs. */
-  hudMeter() { const r = this.pstate.rage || 0, o = this.overloadT > 0 ? `OVERLOAD ${Math.ceil(this.overloadT)}s  ` : ''; return { label: o + (r > 95 ? 'MAX RAGE' : `Rage ${Math.round(r)}%`), frac: r / 100, hex: this.overloadT > 0 ? GAMMA : 0xff6a2a }; }
+  hudMeter() { const r = this.pstate.rage || 0, o = this.overloadT > 0 ? `OVERLOAD ${Math.ceil(this.overloadT)}s  ` : ''; return { label: o + (r > 95 ? 'MAX RAGE' : `Rage ${Math.round(r)}%`), frac: r / 100, hex: this.overloadT > 0 ? GAMMA : 0x58f02a }; }
   /** 0.27: a flier he hits is knocked out of the air: thrown downward and unable to fly for t seconds (a stunned flier falls). */
   ground(e, t) { if (!e.alive || e.kind !== 'drone') return; e.vel.y = Math.min(e.vel.y, -14); e.stunFor(t); this.groundings = (this.groundings || 0) + 1; }
   get over() { return this.overloadT > 0; }
@@ -69,7 +69,7 @@ export class Earthshatter extends KitHero {
     if (this.reticle) this.reticle.update(all4, this.four.k, P.ult >= 100, this.four.armed);
     for (let k = this.waves.length - 1; k >= 0; k--) { const w = this.waves[k]; w.t -= dt; if (w.t <= 0) { g.fx.ring(w.c, w.n || YUP, w.hex, w.r, w.n ? 0.35 : 0.6); if (!w.n) g.sfx.play('stomp', w.c, 0.7, 0.6); this.waves.splice(k, 1); } }
     const r = this.pstate.rage || 0; // magma sparks off your fists as rage builds
-    if (r > 30 && Math.random() < r / 300) for (let i = 0; i < 2; i++) { const w = g.rig.hands[i]; if (w.present) g.fx.sparkAt(w.pos.x, w.pos.y, w.pos.z, (Math.random() - 0.5) * 1.5, Math.random() * 2, (Math.random() - 0.5) * 1.5, this.over ? GAMMA : 0xff7a2a, 0.06, 0.4, -2, 1); }
+    if (r > 30 && Math.random() < r / 300) for (let i = 0; i < 2; i++) { const w = g.rig.hands[i]; if (w.present) g.fx.sparkAt(w.pos.x, w.pos.y, w.pos.z, (Math.random() - 0.5) * 1.5, Math.random() * 2, (Math.random() - 0.5) * 1.5, this.over ? GAMMA : 0x6dff3c, 0.06, 0.4, -2, 1); }
   }
   /** Gamma Overload running: the damage bonus climbs while he keeps fighting (a hit dealt or taken in the last 2 s counts as fighting). */
   overloadTick(dt) {
@@ -98,7 +98,7 @@ export class Earthshatter extends KitHero {
     if (full) this.pstate.rage = 30; // (spent after the wave has hit, so the wave itself carries the full-rage strength)
     for (const q of [0.5, 1.8, 3.6, 6, 9, 12.5, 16, 20]) if (q < range) this.waves.push({ c: o.clone().addScaledVector(dir, q), n: dir.clone(), r: 0.7 + q * Math.tan(C.clapCone * RAD) * 0.85, t: q / 45, hex: q > 5 ? 0xffffff : hex });
     g.fx.flash(o, hex, full ? 3 : 1.8, 0.14); g.fx.burst(o, 0xffffff, 18, 9, 0.07, 0.3); g.sfx.play('stomp', o, 1, 1.9); g.sfx.play('whoosh', o, 0.9, 0.6);
-    P.shake = Math.max(P.shake, full ? 0.9 : 0.5); g.input.pulse(0, 1, 140); g.input.pulse(1, 1, 140); if (full) g.hud && g.hud.toast('RAGE CLAP', 0xff6a2a, 1);
+    P.shake = Math.max(P.shake, full ? 0.9 : 0.5); g.input.pulse(0, 1, 140); g.input.pulse(1, 1, 140); if (full) g.hud && g.hud.toast('RAGE CLAP', 0x58f02a, 1);
     this.claps++; this.lastClap = { n, best: +best.toFixed(1), full, range };
   }
   /** Seismic Punch: punch with the trigger held and a shockwave cone rolls ahead of your fist. */
@@ -135,7 +135,7 @@ export class Earthshatter extends KitHero {
     const c = groundAt(g, P.c, _o), r = C.quakeR + C.quakeRK * k;
     groundShock(this, c, r, (C.quakeDmg + C.quakeDmgK * k) * this.pow({ slot: 3 }), { el: el('earth'), up: 8 + 4 * k, out: 9, stun: 0.8, chunks: 8, vol: 1.2, pitch: 0.7 });
     groundCrack(g, c, r * 0.4); this.waves.push({ c: c.clone(), r: r * 1.3, t: 0.25, hex: this.pal.glow });
-    P.shake = Math.max(P.shake, 1); g.input.pulse(0, 1, 200); g.input.pulse(1, 1, 200); g.hud && g.hud.toast('EARTHQUAKE', 0xff8a3d, 1); this.quakes++;
+    P.shake = Math.max(P.shake, 1); g.input.pulse(0, 1, 200); g.input.pulse(1, 1, 200); g.hud && g.hud.toast('EARTHQUAKE', 0x9dff5a, 1); this.quakes++;
   }
   /** (Tools and tests call this directly; in play Worldbreaker is the armed all-four gesture.) */
   ultimate() { this.worldbreaker(); }
@@ -149,6 +149,6 @@ export class Earthshatter extends KitHero {
     g.fx.flash(_a.copy(c).setY(c.y + 0.5), GAMMA, 5, 0.3); g.slowmo && g.slowmo(0.5, 0.4); P.shake = Math.max(P.shake, 1.6);
     g.sfx.play('ult', null, 1); g.input.pulse(0, 1, 300); g.input.pulse(1, 1, 300); g.hud && g.hud.toast('GAMMA OVERLOAD', GAMMA, 1.4); this.worldbreakers++;
   }
-  landingBlast(L, a) { super.landingBlast(L, a); if (L.huge) { const g = this.g; g.fx.flash(g.player.c, 0xff8a3d, 4, 0.3); g.player.shake = Math.max(g.player.shake, 1.4); g.input.pulse(0, 1, 300); g.input.pulse(1, 1, 300); } }
+  landingBlast(L, a) { super.landingBlast(L, a); if (L.huge) { const g = this.g; g.fx.flash(g.player.c, 0x9dff5a, 4, 0.3); g.player.shake = Math.max(g.player.shake, 1.4); g.input.pulse(0, 1, 300); g.input.pulse(1, 1, 300); } }
   cleanup() { super.cleanup(); this.four.reset(); this.raised = false; this.waves.length = 0; this.overloadT = 0; for (const a of this.auras) a.visible = false; this.clapArmed = false; this.closing = false; clearCracks(); if (this.reticle) this.reticle.update(false); }
 }

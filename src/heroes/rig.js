@@ -107,7 +107,7 @@ class Builder {
 /** Stable pseudo-random 0..1 for a point (the painted grain is the same on every rebuild). */
 function hash3(x, y, z) { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); }
 const G = {
-  sphere: new THREE.SphereGeometry(1, 20, 14), sphereLo: new THREE.SphereGeometry(1, 9, 6), ball: new THREE.SphereGeometry(1, 16, 12), gem: new THREE.IcosahedronGeometry(1, 1),
+  sphere: new THREE.SphereGeometry(1, 20, 14), sphereLo: new THREE.SphereGeometry(1, 9, 6), ball: new THREE.SphereGeometry(1, 16, 12), gem: new THREE.IcosahedronGeometry(1, 1), shard: new THREE.ConeGeometry(1, 1, 5),
   oct: new THREE.CylinderGeometry(1, 1, 1, 16, 1, false), cyl: new THREE.CylinderGeometry(1, 1, 1, 16, 1, true), cylCap: new THREE.CylinderGeometry(1, 1, 1, 18, 1, false),
   cone: new THREE.ConeGeometry(1, 1, 12), torus: new THREE.TorusGeometry(1, 0.18, 8, 24), capsule: new THREE.CapsuleGeometry(1, 1, 4, 12), capsuleLo: new THREE.CapsuleGeometry(1, 1, 2, 8),
   palm: new RoundedBoxGeometry(1, 1, 1, 3, 0.38), slab: new RoundedBoxGeometry(1, 1, 1, 3, 0.3),
@@ -228,9 +228,12 @@ function addHand(B, spec, side, toMesh, wristBone, newBone, shift = V()) {
     B.add(G.sphere, wristBone, spec.glow, { glow: 1, m: at(M(V(-0.03 * s, 0.058, 0), null, 0.0075)) });
     B.add(G.oct, wristBone, spec.trim, { m: at(M(V(0.006 * s, 0.098, 0), null, V(0.05, 0.022, 0.056))) });
   }
-  if (st === 'stone') { // rock plates over the back of the hand, magma between them
-    B.add(G.gem, wristBone, spec.trim, { m: at(ell(V(0.027 * s, 0.032, -0.016), 0.014 * k, 0.032 * k, 0.03 * k)) }); B.add(G.gem, wristBone, shade(spec.trim, 1.25), { m: at(ell(V(0.025 * s, 0.028, 0.024), 0.013 * k, 0.028 * k, 0.026 * k)) });
-    B.add(G.capsule, wristBone, spec.glow, { glow: 1, m: at(M(V(0.038 * s, 0.03, 0.003), qX(0.3), V(0.003, 0.034, 0.003))) }); B.add(G.capsule, wristBone, spec.glow, { glow: 1, m: at(M(V(0.036 * s, 0.062, -0.014), qX(-0.9), V(0.003, 0.018, 0.003))) });
+  if (st === 'stone') { // rock plates over the back of the hand, glowing cracks between them
+    // (0.27.2: everything here is placed for the hand's real size. On Gamma Breaker's big hands the cracks used to sit inside the palm, out of sight)
+    const q = k / 1.4, px = (0.027 + (k - 1.4) * 0.018) * s, cx = px + (0.0126 * k + 0.001) * s, cr = spec.look && spec.look.crystals ? 0.0042 : 0.003;
+    B.add(G.gem, wristBone, spec.trim, { m: at(ell(V(px, 0.032 * q, -0.016 * q), 0.014 * k, 0.032 * k, 0.03 * k)) }); B.add(G.gem, wristBone, shade(spec.trim, 1.25), { m: at(ell(V(px - 0.002 * s, 0.028 * q, 0.024 * q), 0.013 * k, 0.028 * k, 0.026 * k)) });
+    B.add(G.capsule, wristBone, spec.glow, { glow: 1, m: at(M(V(cx, 0.03 * q, 0.003 * q), qX(0.3), V(cr, 0.034 * q, cr))) }); B.add(G.capsule, wristBone, spec.glow, { glow: 1, m: at(M(V(cx - 0.005 * q * s, 0.062 * q, -0.014 * q), qX(-0.9), V(cr, 0.018 * q, cr))) });
+    if (spec.look && spec.look.crystals) { B.add(G.capsule, wristBone, spec.glow, { glow: 1, m: at(M(V(cx - 0.0075 * q * s, 0.004 * q, 0.02 * q), qX(1.0), V(cr, 0.016 * q, cr))) }); B.add(G.capsule, wristBone, spec.glow, { glow: 1, m: at(M(V(cx - 0.005 * q * s, 0.045 * q, 0.03 * q), qX(-0.5), V(cr, 0.014 * q, cr))) }); }
   }
   bones.tips = tips; return bones;
 }
@@ -310,6 +313,12 @@ export class FirstPersonArms {
       fore: model ? modelFore(i) : seg(0.043 * t, 0.054 * t, fore, (B) => {
         if (monkey) return;
         B.add(G.oct, 0, band, { m: M(V(0, 0.8, 0), null, V(0.058 * t, 0.24, 0.058 * t)) }); // bracer over the wrist half
+        if (spec.look && spec.look.crystals) { // 0.27.2: glowing cracks along the forearm and small crystals growing out near the elbow
+          // (this piece is one unit long and is stretched to the arm's real length, about 0.28 m, so sizes along it are written 3.6 times larger)
+          for (const [a, y, h, R] of [[0.5, 0.3, 0.075, 0.049], [2.6, 0.36, 0.09, 0.05], [4.4, 0.27, 0.07, 0.049], [1.5, 0.8, 0.06, 0.0615], [3.6, 0.76, 0.07, 0.0615], [5.5, 0.84, 0.05, 0.0615]]) B.add(G.capsule, 0, spec.glow, { glow: 1, m: M(V(Math.cos(a) * R * t, y, Math.sin(a) * R * t), null, V(0.0042, h, 0.0042)) });
+          for (const [a, y, len] of [[1.3, 0.2, 0.07], [3.4, 0.27, 0.055], [5.3, 0.16, 0.05], [0.2, 0.12, 0.04]]) { const rad = V(Math.cos(a), 0, Math.sin(a)), tan = V(-Math.sin(a), 0, Math.cos(a));
+            B.add(G.shard, 0, spec.glow, { glow: 1, m: new THREE.Matrix4().makeBasis(tan.multiplyScalar(0.015), rad.clone().multiplyScalar(len).add(V(0, -0.1, 0)), V(0, 0.054, 0)).setPosition(rad.x * (0.044 * t + len * 0.5), y - 0.05, rad.z * (0.044 * t + len * 0.5)) }); }
+        }
         B.add(G.oct, 0, shade(band, 1.3), { m: M(V(0, 0.67, 0), null, V(0.061 * t, 0.03, 0.061 * t)) });
         if (glowDisc) B.add(G.cylCap, 0, spec.glow, { glow: 1, m: M(V(0.058 * t, 0.8, 0), qZ(Math.PI / 2), V(0.022, 0.008, 0.022)) });
         if (spec.look && spec.look.lines) B.add(G.capsule, 0, spec.glow, { glow: 1, m: M(V(0, 0.4, 0.05 * t), null, V(0.005, 0.2, 0.005)) });
@@ -590,6 +599,7 @@ export function buildBody(spec, { lod = 0 } = {}) { // lod 1: glowing spirits, 2
         HB.add(G.gem, id('head'), trim, { m: ell(V(0, hc + 0.04, -0.09), r * 1.1, r * 0.32, r * 0.5) }); // brow
         HB.add(G.gem, id('head'), shade(suit, 1.12), { m: ell(V(0, hc - 0.07, -0.05), r * 0.98, r * 0.5, r * 0.85) }); // jaw
         eyeSlits(HB, id('head'), eyeCol, hc + 0.008, -0.118, { w: 0.03, h: 0.012, x: 0.042, tilt: 0.2 });
+        if (look.crystals) for (const q of [[-0.05, 0.3, 0.085], [0.035, -0.2, 0.11], [0.085, -0.55, 0.07]]) HB.add(G.shard, id('head'), glow, { glow: 1, m: M(V(q[0], hc + r * 0.98 + q[2] * 0.3, 0.03), qZ(q[1]), V(0.019, q[2], 0.019)) }); // (0.27.2: crystal growing out of the crown)
         HB.add(G.capsule, id('head'), glow, { glow: 1, m: M(V(0.05, hc + 0.075, -0.075), qZ(-0.5).multiply(qX(-0.6)), V(0.005, 0.035, 0.005)) });
         break; }
       case 'knight': { // rounded helm, silver faceplate, glowing T visor, a ridge over the top
@@ -646,6 +656,7 @@ export function buildBody(spec, { lod = 0 } = {}) { // lod 1: glowing spirits, 2
       if (look.sh === 'pads') B.add(G.slab, ub, shade(pc, 0.75), { m: M(V(sh.x + s * 0.085 * pr, sh.y - 0.12, 0), qZ(-s * 0.2), V(0.028, 0.06 * pr, 0.13 * pr)) });
     }
     } // (sculpted bodies already have their arms, shoulders and bracers)
+    if (look.crystals) for (let k = 0; k < 3; k++) B.add(G.shard, ub, glow, { glow: 1, m: M(V(sh.x + s * (0.0 + k * 0.05), sh.y + 0.15 - k * 0.03, 0.03 + (k - 1) * 0.05), qZ(-s * (0.15 + k * 0.38)), V(0.027 - k * 0.004, 0.17 - k * 0.035, 0.027 - k * 0.004)) }); // (0.27.2)
     if (look.sh === 'spikes') for (let k = 0; k < 2; k++) B.add(G.cone, ub, trim, { m: M(V(sh.x + s * (0.05 + k * 0.03), sh.y + 0.08 - k * 0.02, (k - 0.5) * 0.06), qZ(-s * (0.45 + k * 0.3)), V(0.028, 0.11, 0.028)) });
     if (look.sh === 'orbs') B.add(G.sphere, ub, glow, { glow: 1, m: M(V(sh.x + s * 0.035, sh.y + 0.075, 0), null, 0.042) });
     if (look.sh === 'lasers') { const c = V(sh.x - s * 0.03, sh.y + (SC ? 0.08 : 0.1), 0.035); B.add(G.slab, id('chest'), trim, { m: M(c, null, V(0.06, 0.05, 0.11)) }); B.add(G.oct, id('chest'), shade(suit, 0.6), { m: M(c.clone().add(V(0, 0.006, -0.075)), qX(Math.PI / 2), V(0.014, 0.07, 0.014)) }); B.add(G.sphere, id('chest'), glow, { glow: 1, m: M(c.clone().add(V(0, 0.006, -0.112)), null, 0.012) }); } // (missile pods: the barrage launches from here)
@@ -677,6 +688,14 @@ export function buildBody(spec, { lod = 0 } = {}) { // lod 1: glowing spirits, 2
     const zig = (bn, list) => { for (let i = 0; i < list.length - 1; i++) vein(bn, onTorso(pts, sx, sz, list[i][0], list[i][1], 0.03), onTorso(pts, sx, sz, list[i + 1][0], list[i + 1][1], 0.03)); };
     zig('chest', [[0.48, FRONT - 0.15], [0.4, FRONT - 0.02], [0.34, FRONT - 0.2], [0.3, FRONT + 0.05]]); zig('chest', [[0.47, FRONT + 0.7], [0.39, FRONT + 0.85], [0.33, FRONT + 0.6]]);
     zig('spine', [[0.25, FRONT + 0.15], [0.2, FRONT + 0.32], [0.13, FRONT + 0.12]]);
+    if (look.crystals) { // 0.27.2: the cracks run round his sides and down his back as well, and a ridge of crystal grows along his spine
+      const BACK = FRONT + Math.PI; zig('chest', [[0.49, BACK - 0.5], [0.42, BACK - 0.3], [0.36, BACK - 0.55], [0.29, BACK - 0.35]]); zig('chest', [[0.47, BACK + 0.55], [0.4, BACK + 0.35], [0.33, BACK + 0.5]]); zig('spine', [[0.24, FRONT - 0.5], [0.18, FRONT - 0.3], [0.12, FRONT - 0.45]]); zig('spine', [[0.26, BACK + 0.1], [0.19, BACK - 0.12], [0.13, BACK + 0.08]]);
+    }
+  }
+  if (look.crystals && !mk) { // 0.27.2: a ridge of crystal along his spine and a few shards on the crown of his head (on the sculpted body too)
+    const BACK = FRONT + Math.PI;
+    for (const [y, a, len] of [[0.5, BACK, 0.16], [0.42, BACK - 0.16, 0.12], [0.41, BACK + 0.18, 0.13], [0.33, BACK + 0.02, 0.1]]) { const p = onTorso(pts, sx, sz, y, a, 0.01); B.add(G.shard, bAt(y), glow, { glow: 1, m: M(p.clone().add(V(0, len * 0.3, len * 0.3)), qX(0.85), V(0.024, len, 0.024)) }); }
+    for (const q of [[-0.045, 0.3, 0.075], [0.03, -0.15, 0.1], [0.08, -0.55, 0.06]]) B.add(G.shard, id('head'), glow, { glow: 1, m: M(V(q[0], hc + 0.085 + q[2] * 0.3, 0.035), qZ(q[1]), V(0.018, q[2], 0.018)) });
   }
   if (globalThis.SV_TRIS) { const t = (g) => Math.round((g.index ? g.index.count : g.attributes.position.count) / 3); let all = 0; for (const g of B.parts) all += t(g); globalThis.SV_TRIS.push({ kind: spec.kind, total: all, parts: B.parts.length, big: B.parts.map(t).sort((x, y) => y - x).slice(0, 6) }); }
   const mesh = new THREE.SkinnedMesh(B.geometry(), charMaterial()); mesh.add(bones[0]); mesh.bind(new THREE.Skeleton(bones)); mesh.frustumCulled = false;

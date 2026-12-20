@@ -41,8 +41,8 @@ export function emblemGeo(type) {
 }
 /** 'helmet acc:crest emb:bolt' -> { helm: 'helmet', acc: 'crest', emb: 'bolt', ... } */
 export function parseLook(str = '') {
-  const L = { helm: 'mask', acc: '', cape: '', sh: '', emb: 'circle', glove: 'fist', bulk: 1, lines: false, cracks: false, pat: null, hands: 1, held: '', arm: '' };
-  for (const t of String(str).split(/\s+/).filter(Boolean)) { const [k, v] = t.split(':'); if (v === undefined) { if (k === 'lines' || k === 'cracks') L[k] = true; else L.helm = k; } else if (k === 'bulk' || k === 'hands') L[k] = parseFloat(v) || 1; else if (k === 'pat') L.pat = parseInt(v, 10) || 0; else L[k] = v; }
+  const L = { helm: 'mask', acc: '', cape: '', sh: '', emb: 'circle', glove: 'fist', bulk: 1, lines: false, cracks: false, crystals: false, pat: null, hands: 1, held: '', arm: '' };
+  for (const t of String(str).split(/\s+/).filter(Boolean)) { const [k, v] = t.split(':'); if (v === undefined) { if (k === 'lines' || k === 'cracks' || k === 'crystals') L[k] = true; else L.helm = k; } else if (k === 'bulk' || k === 'hands') L[k] = parseFloat(v) || 1; else if (k === 'pat') L.pat = parseInt(v, 10) || 0; else L[k] = v; }
   return L;
 }
 const HAIR = [0x2a1d14, 0x4a2f1c, 0x8a5a2b, 0xd8b26a, 0x1c1c22, 0xb83a2a, 0xe8e8f0];

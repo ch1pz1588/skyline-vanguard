@@ -91,8 +91,8 @@ export const HEROES = {
   },
   earthshatter: {
     id: 'earthshatter', name: 'Gamma Breaker', title: 'The Living Quake', role: 'Tank / Destruction', align: 'hero',
-    look: 'golem sh:rocks emb:quake glove:stone cracks bulk:1.7 hands:1.3', colors: { suit: 0x6a5e55, trim: 0x463d37, glow: 0xff7a2a },
-    blurb: 'A walking mountain with magma for blood. Every jump cracks the street and every punch moves a car. The more he gets hit, the angrier and stronger he gets.',
+    look: 'golem sh:rocks emb:quake glove:stone cracks crystals bulk:1.7 hands:1.3', colors: { suit: 0x50565e, trim: 0x30353b, glow: 0x6dff3c }, // (0.27.2: black stone, gamma-green fire in the cracks, green crystal growing out of him)
+    blurb: 'A walking mountain of black stone with gamma fire burning in its cracks and crystal growing from its shoulders. Every jump cracks the street and every punch moves a car. The more he gets hit, the angrier and stronger he gets.',
     stats: { hp: 180, energy: 100, dmg: 1.05 }, spirit: { rarity: 'legendary', source: 'boss', hint: 'Sealed inside the Foundry Titan. Defeat the boss to free it', note: 2 },
     move: { kit: 'leap', loco: { jumpMul: 1.6, maxJump: 12.5 } }, basic: { t: 'none', melee: 2.0, el: 'earth' },
     noButtons: true, s: [], u: { n: 'Gamma Overload', t: 'quake', el: 'earth' }, p: { n: 'Unstoppable Rage', t: 'fury' }, // (0.20: the player's names; the id and the save stay 'earthshatter')
@@ -101,7 +101,7 @@ export const HEROES = {
       'Ground Pound: grip + trigger on a hand, then slam that hand into the ground', 'Earthquake Charge: hold both grips and both triggers, raise both hands, then slam both fists down',
       'Gamma Overload (ultimate): keep holding all four until the big crosshair turns red, bring both fists together and slam down: a huge slam, then 14 s bigger, tougher and hitting harder the longer you fight',
       'Passive Unstoppable Rage: damage you deal and take builds the rage meter, up to +50% strength'],
-    palettes: [pal('Magma', 0x6a5e55, 0x463d37, 0xff7a2a, 0), pal('Glacier', 0x8fa8b8, 0x5d7486, 0x9fe8ff, 400), pal('Obsidian', 0x3a3644, 0x24212c, 0xb05cff, 700), pal('Sandstone', 0xb89a70, 0x8a6f4d, 0xffd36b, 1100)],
+    palettes: [pal('Gamma', 0x50565e, 0x30353b, 0x6dff3c, 0), pal('Glacier', 0x8fa8b8, 0x5d7486, 0x9fe8ff, 400), pal('Obsidian', 0x3a3644, 0x24212c, 0xb05cff, 700), pal('Sandstone', 0xb89a70, 0x8a6f4d, 0xffd36b, 1100), pal('Magma', 0x6a5e55, 0x463d37, 0xff7a2a, 300)], // (0.27.2: Gamma is his own look now; the old Magma colours are still there to buy)
     skills: [
       { id: 'pow', name: 'Heavy Hands', desc: '+8% damage with everything per rank.', max: 3, cost: 1, req: [], mods: { dmg: 0.08 }, x: 0, y: 0 },
       { id: 's1', name: 'Crushing Fists+', desc: '+15% Crushing Fists damage per rank.', max: 3, cost: 1, req: ['pow'], mods: { s1: 0.15 }, x: 1, y: 0 },

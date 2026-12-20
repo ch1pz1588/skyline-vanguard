@@ -122,7 +122,7 @@ class GlideKit extends Kit {
 class SpeedKit extends Kit {
   constructor(H, p) { super(H, p); this.pump = 0; this.wallRun = false; this.trailT = 0; }
   loco() { return { jumpMul: 1.3, maxJump: 10, friction: 0.35 }; }
-  tick(dt) { const g = this.g, P = g.player; if (P.speed > 12) { this.trailT -= dt; if (this.trailT <= 0) { this.trailT = 0.02; g.fx.trail(P.c, this.hex, 0.35, 0.3); g.fx.sparkAt(P.c.x, P.c.y - 0.6, P.c.z, 0, 0.5, 0, this.hex, 0.08, 0.3, 0, 1); } } }
+  tick(dt) { const g = this.g, P = g.player; if (P.speed > 12) { this.trailT -= dt; if (this.trailT <= 0) { this.trailT = 0.02; g.fx.trail(P.c, this.hex, 0.35, 0.3); g.fx.sparkAt(P.c.x, P.c.y - 0.6, P.c.z, 0, 0.5, 0, this.hex, 0.08, 0.3, 0, 1); } } g.sfx.ok && g.sfx.loop('wind', clamp((P.speed - 10) / 40, 0, 0.7), 0.8 + P.speed / 50); }
   physics(h) {
     const g = this.g, P = g.player, rig = g.rig; if (P.planted) return;
     // arm pump: hands swinging fore and aft in opposite directions, like a sprinter
