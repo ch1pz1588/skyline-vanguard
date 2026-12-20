@@ -357,7 +357,7 @@ export class Game {
     rig.update(inp, rdt, P.vel, xr ? this.renderer.xr.getCamera().cameras : null);
     if (this.mode === 'menu') { // the VR main menu: nothing moves, the panel takes the controller rays, your height is measured
       this.updateHeight(dt); rig.finishMove(inp); this.title.update(dt); this.hub.update(dt); this.fx.update(dt, rig.head, this.canvas.height || 800); this.props && this.props.update(dt);
-      rig.setVignette(0, 0); this.sfx.listen(rig.head, rig.headDir, rig.headUp); this.sfx.music('menu'); this.audioTick(dt); return;
+      rig.setVignette(0, 0); this.sfx.listen(rig.head, rig.headDir, rig.headUp); this.sfx.music('menu'); return;
     }
     this.updateHeight(dt);
     // pause: click both thumbsticks (or the wrist button, or Quest's menu button: see enterVR)
@@ -387,11 +387,7 @@ export class Game {
     // comfort vignette grows with speed; red flash when hurt
     const comfort = this.mode === 'world' ? smoothstep(T.comfort.vignetteStart, T.comfort.vignetteFull, P.speed) * Settings.get('vignette') : 0;
     rig.setVignette(comfort, P.damageFlash);
-    this.sfx.listen(rig.head, rig.headDir, rig.headUp); this.audioTick(dt);
-  }
-  audioTick(dt) {
-    if (!this.sfx.ok) return; const P = this.player, v = P.speed;
-    this.sfx.loop('wind', this.mode === 'world' ? clamp((v - 6) / 40, 0, 0.8) : 0, 0.7 + v / 60);
+    this.sfx.listen(rig.head, rig.headDir, rig.headUp);
   }
   /** Snap or smooth turning with the right stick. The room rotates about the player's head so you never slide sideways. */
   turn(dt) {

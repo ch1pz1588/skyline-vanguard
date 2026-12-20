@@ -176,7 +176,7 @@ The same list, generated from the game data, is in [ROSTER.md](ROSTER.md).
 
 ## The city
 
-It is daytime in Skyline City: blue sky, drifting clouds, and the demon rift (a swirling eye inside two glowing arcs) hanging in the sky to the north-east.
+It is daytime in Skyline City: blue sky, drifting clouds, and (since 0.27.1) another planet breaking into the sky to the north-east, its near edge burning as it comes down through the air: that is where the demons come from.
 
 | Thing | What it does |
 |---|---|

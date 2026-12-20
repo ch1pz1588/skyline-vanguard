@@ -252,19 +252,38 @@ void main() {
     vec3 cc = mix(vec3(0.68, 0.72, 0.8), vec3(1.0), smoothstep(0.55, 0.85, c) * (0.78 + 0.22 * s));
     col = mix(col, mix(night * 0.55 + 0.03, cc, uDay), cov * 0.96);
   }
-  // the demon rift: a swirling eye in the sky where the demons come from, inside two great glowing arcs
-  vec3 rd = normalize(vec3(0.55, 0.36, -0.75));
-  float rk = dot(d, rd), ra = acos(clamp(rk, -1.0, 1.0));
-  float arcs = exp(-pow((ra - 0.5) / 0.012, 2.0)) + 0.5 * exp(-pow((ra - 0.62) / 0.007, 2.0));
-  col += mix(vec3(0.8, 0.9, 1.0), vec3(1.0, 0.72, 0.9), 0.5 + 0.5 * sin(atan(d.z, d.x) * 9.0 + uTime * 0.3)) * arcs * smoothstep(0.0, 0.14, d.y) * 0.5;
-  if (rk > 0.95) {
-    vec3 t1 = normalize(cross(rd, vec3(0.0, 1.0, 0.0))), t2 = cross(t1, rd);
-    vec2 lp = vec2(dot(d, t1), dot(d, t2)) / rk;
-    float r = length(lp * vec2(1.0, 1.7)), ang = atan(lp.y, lp.x);
-    float sw = 0.5 + 0.5 * sin(ang * 5.0 + r * 70.0 - uTime * 1.1);
-    float rim = exp(-pow((r - 0.11) / 0.022, 2.0)), halo = exp(-pow(max(r - 0.11, 0.0) / 0.07, 2.0));
-    col += vec3(1.0, 0.16, 0.42) * rim * (0.7 + 0.6 * sw) + vec3(0.6, 0.12, 0.9) * halo * (0.25 + 0.35 * sw);
-    col = mix(col, vec3(0.07, 0.0, 0.1) + vec3(1.0, 0.1, 0.25) * (1.0 - smoothstep(0.0, 0.035, r * (1.0 + 0.3 * sin(uTime * 2.0)))), 1.0 - smoothstep(0.07, 0.1, r));
+  // 0.27.1, the incursion: another world is breaking into the sky (this replaces the demon rift's swirling eye). A planet hangs over the
+  // north-east of the city, so close that it is coming down through the air: the edge nearest the ground burns, fire streams back round its
+  // sides, and shock rings spread out from it across the sky. It turns slowly. This is where the demons come from.
+  vec3 pd = normalize(vec3(0.5, 0.52, -0.69));
+  float pk = dot(d, pd);
+  if (pk > 0.5) {
+    vec3 t1 = normalize(cross(pd, vec3(0.0, 1.0, 0.0))), t2 = cross(t1, pd);
+    vec2 lp = vec2(dot(d, t1), dot(d, t2)) / pk / 0.42;
+    float r = length(lp), ang = atan(lp.y, lp.x);
+    float low = clamp(0.5 - 0.5 * lp.y / max(r, 0.001), 0.0, 1.0);
+    float flick = texture2D(uClouds, vec2(ang * 0.35 + uTime * 0.004, r * 0.6 - uTime * 0.03)).r;
+    if (r < 1.0) {
+      float z = sqrt(1.0 - r * r);
+      vec3 n = normalize(lp.x * t1 + lp.y * t2 - z * pd);
+      vec2 uv = lp / (1.0 + z) + vec2(uTime * 0.0012, 0.0);
+      float land = texture2D(uClouds, uv * 0.33 + vec2(0.37, 0.11)).r, fine = texture2D(uClouds, uv * 1.1 + vec2(0.7, 0.2)).r, hgt = land * 0.75 + fine * 0.25;
+      vec3 surf = mix(vec3(0.36, 0.11, 0.2), vec3(0.78, 0.4, 0.24), smoothstep(0.44, 0.54, hgt));
+      surf = mix(surf, vec3(0.95, 0.72, 0.56), smoothstep(0.6, 0.78, hgt));
+      float crack = exp(-pow((hgt - 0.51) / 0.012, 2.0)), storm = texture2D(uClouds, uv * 0.55 + vec2(-uTime * 0.002, 0.5)).r, ndl = max(dot(n, uSun), 0.0);
+      surf = mix(surf, vec3(0.98, 0.86, 0.88), smoothstep(0.56, 0.76, storm) * 0.75);
+      vec3 pc = surf * (0.7 + 0.6 * ndl) + vec3(1.0, 0.42, 0.1) * crack * (1.0 - 0.5 * ndl);
+      pc *= 0.62 + 0.38 * z;
+      pc += vec3(1.0, 0.36, 0.08) * pow(r, 6.0) * (0.15 + 1.3 * low * low) * (0.6 + 0.8 * flick);
+      pc = mix(pc, col, uDay * (0.26 - 0.18 * low));
+      col = mix(col, pc, smoothstep(1.0, 0.985, r));
+    }
+    float e = max(r - 1.0, 0.0), out1 = smoothstep(0.97, 1.0, r), up = smoothstep(0.0, 0.1, d.y);
+    float fire = exp(-e / (0.05 + 0.16 * flick)) * (0.12 + 1.25 * low * low) + exp(-e / 0.5) * 0.1;
+    col += (vec3(1.0, 0.5, 0.16) * fire * (0.7 + 0.6 * flick) + vec3(1.0, 0.2, 0.25) * exp(-e / 0.9) * 0.1) * out1;
+    float p1 = fract(uTime * 0.045), p2 = fract(uTime * 0.045 + 0.5);
+    float rings = exp(-pow((r - 1.05 - p1 * 1.5) / 0.02, 2.0)) * (1.0 - p1) + exp(-pow((r - 1.05 - p2 * 1.5) / 0.02, 2.0)) * (1.0 - p2);
+    col += vec3(1.0, 0.75, 0.6) * rings * (0.25 + 0.75 * low) * 0.35 * up;
   }
   col = mix(col, uFogColor, 1.0 - smoothstep(-0.12, 0.03, d.y));
   gl_FragColor = vec4(col, 1.0);
