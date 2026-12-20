@@ -42,7 +42,13 @@ export const BODY = { headR: 0.15, torso: [[0.3, 0.17], [0.47, 0.19], [0.62, 0.1
 const BODY0 = { torso: BODY.torso.map((t) => t.slice()), rest: BODY.rest, chest: BODY.chest };
 /** How high your head rests above the ground (metres). The body (head sphere + torso) scales with it. It is set from your real height so
  *  your hands reach the ground with your arms relaxed (game.js: calibrateHeight). */
-export function setBodyHeight(rest) { const k = rest / BODY0.rest; BODY.rest = rest; BODY.chest = BODY0.chest * k; BODY.torso = BODY0.torso.map(([o, r]) => [o * k, r * k]); }
+export function setBodyHeight(rest) { REST_CAL = rest; applyBody(); }
+/** 0.27.3: how big the hero is (1 for everyone but Gamma Breaker). The head sphere and the torso under it grow with it. */
+export function setBodySize(k) { SIZE = k; applyBody(); }
+/** The head height measured for this player at ordinary size. */
+export const bodyCal = () => REST_CAL;
+let REST_CAL = BODY0.rest, SIZE = 1;
+function applyBody() { const k = REST_CAL / BODY0.rest * SIZE; BODY.rest = REST_CAL * SIZE; BODY.chest = BODY0.chest * k; BODY.torso = BODY0.torso.map(([o, r]) => [o * k, r * k]); BODY.headR = 0.15 * SIZE; }
 
 /** Per-hand contact state. surf: 1 floor, 2 wall, 3 ceiling. */
 class Contact { constructor() { this.touch = false; this.glued = false; this.n = new THREE.Vector3(0, 1, 0); this.surf = 0; this.t = 0; this.p = new THREE.Vector3(); this.tapT = 0; this.lastT = -9; } }
@@ -79,8 +85,10 @@ export class Player {
     if (o.pushMul != null && o.jumpMul == null) o.jumpMul = D.jumpMul * o.pushMul / 1.15;
     if (o.maxLaunch != null && o.maxJump == null) o.maxJump = D.maxJump * o.maxLaunch / 11;
     if (o.autoStick && o.cling == null) o.cling = true;
-    this.loco = { ...D, ...o }; this.loco.jumpMul *= D.boost; this.loco.maxJump *= D.boost;
+    this.loco = { ...D, ...o }; this.loco.jumpMul *= D.boost; this.loco.maxJump *= D.boost; this.locoBase = { radius: this.loco.radius, maxArm: this.loco.maxArm, velLimit: this.loco.velLimit, hookR: this.loco.hookR, hookMin: this.loco.hookMin }; this.applySize(this.size || 1);
   }
+  /** 0.27.3: a bigger body has bigger hands and longer arms: the lengths the hand physics uses grow with it. */
+  applySize(k) { this.size = k; const b = this.locoBase; if (b) for (const n in b) this.loco[n] = b[n] * k; }
   syncC() { this.c.copy(this.g.rig.head); this.c.y -= BODY.chest; }
   get headPos() { return this.g.rig.head; }
   /** World height of the bottom of the body (where the floor is when you lie on your torso). */

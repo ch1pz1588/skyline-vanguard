@@ -215,7 +215,7 @@ const W = await ev(() => { try {
 });
 if (W.err) check('Threadrunner: the Webrunner kit runs', false, W.err); else {
   check('Threadrunner: each hand has its own crosshair; it turns red on an enemy', W.cross.vis && W.cross.onEnemy && W.cross.red && W.cross.leftFree, JSON.stringify(W.cross));
-  check('Threadrunner: Web Shot: holding the grip fires webs at the crosshair; hits hurt, wrap the enemy in up to 3 web marks and fill the Combo charge', W.shot.shots >= 4 && W.shot.marks === 3 && W.shot.wrap && W.shot.charge > 20 && !W.shot.line && W.shot.hurt, JSON.stringify(W.shot));
+  check('Threadrunner: Web Shot: holding the grip fires webs at the crosshair; hits hurt, wrap the enemy in up to 3 web marks and fill the Combo charge', W.shot.shots >= 3 && W.shot.marks === 3 && W.shot.wrap && W.shot.charge > 20 && !W.shot.line && W.shot.hurt, JSON.stringify(W.shot));
   check('Threadrunner: Web Swing: the trigger on an enemy sticks a web line to it (and does not zip by itself)', W.tether.on && W.tether.enemy && !W.tether.zip, JSON.stringify(W.tether));
   check('Threadrunner: gripping that line zips you into the enemy: a kick, and its web marks go off (no web shots while a line is out)', W.zip.started && W.zip.zips === 1 && W.zip.detonated === 3 && W.zip.dmg > 100 && W.zip.noShots && W.zip.closer > 2 && !W.zip.marksLeft && W.zip.charge === 0, JSON.stringify(W.zip));
   check('Threadrunner: the trigger on a building is a web line to swing on; gripping it reels you in; letting go of the trigger lets go', W.swing.line && W.swing.reeled > 1 && W.swing.swinging && W.swing.noShots && W.swing.letGo, JSON.stringify(W.swing));

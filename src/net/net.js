@@ -103,13 +103,13 @@ export class Net {
       if (t.f && t.f.length === 6) { const c = p.curls; for (let k = 0; k < 2; k++) { const o = k ? c.R : c.L, b = k * 3; o[0] = t.f[b] / 9; o[1] = t.f[b + 1] / 9; o[2] = t.f[b + 2] / 9; o[3] = Math.min(1, o[2] + 0.03); o[4] = Math.min(1, o[2] + 0.06); } }
       av.setFar(p.head.distanceToSquared(g.rig.head) > (av.isFar ? 11 * 11 : 15 * 15)); // beyond about 15 m another player is drawn with half the triangles (back to full inside 11 m)
       const props = av.body.props; if (props.hammer) props.hammer.visible = !((t.x | 0) & 1); if (props.shield) props.shield.visible = !((t.x | 0) & 2); if (props.blaze) props.blaze.visible = !!((t.x | 0) & 4); if (props.limiter) props.limiter.visible = !((t.x | 0) & 4);
-      const big = ((t.x | 0) & 32) ? 1.6 : p.heroId === 'earthshatter' ? 1.2 : 1; if (av.body.scale !== big) av.body.setScale(big); // (Gamma Overload: he is bigger for everyone)
+      const big = ((t.x | 0) & 32) ? 4 : p.heroId === 'earthshatter' ? 3 : 1; if (av.body.scale !== big) av.body.setScale(big); // (Gamma Overload: he is bigger for everyone)
       av.pose(p.head, p.yaw, lp, lq, rp, rq, { vel: p.vel, curls: p.curls, dt, fly: p.heroId === 'tempestforge' && Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 6 && !t.g }); // (Aetherion boosts and hovers upright, tilting with his speed)
     }
   }
 
   // ---- outgoing events ----
-  sendShot(pos, vel, hex) { if (this.status === 'connected' && this.peers.size) this.send('shot', { p: [r2(pos.x), r2(pos.y), r2(pos.z)], v: [r2(vel.x), r2(vel.y), r2(vel.z)], hex }); }
+  sendShot(pos, vel, hex, card = null) { if (this.status === 'connected' && this.peers.size) this.send('shot', { p: [r2(pos.x), r2(pos.y), r2(pos.z)], v: [r2(vel.x), r2(vel.y), r2(vel.z)], hex, ...(card || {}) }); }
   sendEShot(o) { if (this.status === 'connected' && this.peers.size) this.send('eshot', { k: o.kind, p: [r2(o.pos.x), r2(o.pos.y), r2(o.pos.z)], v: [r2(o.vel.x), r2(o.vel.y), r2(o.vel.z)], d: r2(o.dmg), l: o.life, h: o.hex, a: o.aoe || 0, home: o.home === 'player' || (o.home && o.home.isPlayer) ? 1 : 0, ht: o.homeTurn || 0 }); }
   sendHit(id, dmg, knock) { if (this.hostId) this.send('hit', { id, d: r2(dmg), k: knock ? [r2(knock.x), r2(knock.y), r2(knock.z)] : null }, this.hostId); }
   sendStun(id, t) { if (this.hostId) this.send('stun', { id, t }, this.hostId); }
@@ -129,7 +129,8 @@ export class Net {
       case 'hello': if (g.destruct && !p.toldWrecks) { p.toldWrecks = true; for (const id of g.destruct.downIds()) this.sendWreck(1, id, from); }
         p.name = String(d.name || 'Hero').slice(0, 16); p.heroId = HEROES[d.hero] ? d.hero : 'monkey'; p.cos = d.cos && typeof d.cos === 'object' ? { fur: d.cos.fur | 0, acc: String(d.cos.acc || 'none').slice(0, 16), accColor: d.cos.accColor | 0 } : null; p.heroName = HEROES[p.heroId].name; p.level = d.level | 0; p.pal = d.pal | 0; g.hub && g.hub.con.invalidate(); break;
       case 'pose': p.target = d; p.hidden = !!d.hid; p.inMission = !!d.m; break;
-      case 'shot': g.projectiles.fire({ kind: 'ally', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: 1.2, hex: d.hex, remote: true }); break;
+      case 'shot': if (d.k === 1) { g.projectiles.fire({ kind: 'acard', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: Math.min(3, +d.life || 2.2), hex: d.hex, scale: Math.min(3, Math.max(0.5, +d.sc || 1)), look: d.lk | 0, remote: true }); break; }
+        g.projectiles.fire({ kind: 'ally', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: 1.2, hex: d.hex, remote: true }); break;
       case 'eshot': if (g.mode === 'world') g.projectiles.fire({ kind: d.k, pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), dmg: d.d, life: d.l, hex: d.h, aoe: d.a, home: d.home ? g.playerRef : null, homeTurn: d.ht, remote: true }); break;
       case 'wreck': if (g.destruct && Array.isArray(d)) g.destruct.remote(d[0] ? 1 : 0, d[1] | 0); break;
       case 'shock': if (g.mode === 'world') g.combat.shockwave(new THREE.Vector3(d[0], d[1], d[2]), d[3], d[4], { knock: Math.min(3, Math.max(1, +d[5] || 1)) }); break;

@@ -41,6 +41,10 @@ export class Rig {
     this.headDir = new THREE.Vector3(0, 0, -1); this.headRight = new THREE.Vector3(1, 0, 0); this.headUp = new THREE.Vector3(0, 1, 0);
     this.hands = [new HandW(), new HandW()];
     this.halfIpd = 0.032;
+    // 0.27.3: how big the player is. Everything tracked (head height, how far the hands are from the body, the distance between the eyes) is
+    // multiplied by it about the spot on the floor the play space stands on, so at 3 you are a giant: three times as tall, with three times the reach,
+    // looking down on a city that seems a third of its size. Gamma Breaker is 3 (4 in Gamma Overload); everyone else is 1. Set by game.js sizeTick
+    this.size = 1;
     this.reach = 1; // arm reach multiplier (missions use a longer reach so hands meet the ground and walls)
     // head-locked vignette (comfort + damage flash)
     this.vig = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.ShaderMaterial({
@@ -58,7 +62,7 @@ export class Rig {
     // Three's rotation about +Y by angle a maps (x,z) -> (x cos a + z sin a, -x sin a + z cos a)
     p.x = px + dx * c + dz * s; p.z = pz - dx * s + dz * c; this.yaw += dyaw; this.group.rotation.y = this.yaw;
   }
-  toWorld(local, out) { return out.copy(local).applyAxisAngle(UP, this.yaw).add(this.group.position); }
+  toWorld(local, out) { return out.copy(local).multiplyScalar(this.size).applyAxisAngle(UP, this.yaw).add(this.group.position); }
 
   /**
    * Convert this frame's input to world space. Hand velocity is measured against where the hand ended LAST frame (after the body moved),
@@ -81,7 +85,7 @@ export class Rig {
   /** Recompute world poses from the (possibly moved) rig and remember them for next frame's velocity maths. Call after physics. */
   finishMove(input) { this.pose(input); for (const w of this.hands) { w.prev.copy(w.pos); w.has = w.present; } }
   pose(input) {
-    this.group.rotation.y = this.yaw; this.group.updateMatrixWorld(true);
+    this.group.rotation.y = this.yaw; this.group.scale.setScalar(this.size); this.group.updateMatrixWorld(true);
     _yq.setFromAxisAngle(UP, this.yaw);
     this.toWorld(input.head.p, this.head); this.headQ.copy(_yq).multiply(input.head.q);
     this.headDir.copy(FWD).applyQuaternion(this.headQ); this.headRight.set(1, 0, 0).applyQuaternion(this.headQ); this.headUp.copy(UP).applyQuaternion(this.headQ);

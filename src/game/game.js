@@ -15,6 +15,7 @@ import { Fx } from './fx.js';
 import { Projectiles, Combat } from './combat.js';
 import { EnemyManager } from '../enemies/enemy.js';
 import { Titan } from '../enemies/titan.js';
+import { Warlord, Matron } from '../enemies/bosses.js';
 import { CollisionWorld } from '../world/collision.js';
 import { generateCity, LANDMARKS } from '../world/citygen.js';
 import { Spirits } from '../world/spirits.js';
@@ -23,7 +24,7 @@ import { PauseMenu } from '../ui/pause.js';
 import { World, REGIONS } from '../world/world.js';
 import { Activities } from './activities.js';
 import { TitleMenu } from '../ui/title.js';
-import { setBodyHeight, BODY } from './player.js';
+import { setBodyHeight, setBodySize, bodyCal, BODY } from './player.js';
 import { MISSION_BY_ID, MASTERY, MISSIONS } from '../data/content.js';
 import { buildCityMeshes, installLights, shared, WHEEL } from '../world/city.js';
 import { prebuild as prebuildEnemies } from '../enemies/models.js';
@@ -74,7 +75,7 @@ export class Game {
     progress(0.5); await new Promise((r) => setTimeout(r, 0)); prebuildEnemies(); // sculpt every demon now, so no fight ever stalls on it
     progress(0.55); this.world = new World(this); this.worldRegions = REGIONS; this.waypoint = null; // the open world around the city
     { const w = this.city.addWheel(this.world.h(WHEEL.x, WHEEL.z)); for (const c of w.colliders) this.collision.add(c[0], c[1], c[2], c[3], c[4], c[5], { kind: 'prop' }); } // the big wheel south of the city
-    this.fx = new Fx(this.scene); this.chips = new Chips(this); this.comic = new Comic(this); this.props = new Props(this); this.projectiles = new Projectiles(this); this.combat = new Combat(this); this.enemies = new EnemyManager(this); this.enemies.register('titan', Titan); this.player = new Player(this); this.missions = new Missions(this); this.gestures = new Gestures(this);
+    this.fx = new Fx(this.scene); this.chips = new Chips(this); this.comic = new Comic(this); this.props = new Props(this); this.projectiles = new Projectiles(this); this.combat = new Combat(this); this.enemies = new EnemyManager(this); this.enemies.register('titan', Titan); this.enemies.register('warlord', Warlord); this.enemies.register('matron', Matron); this.player = new Player(this); this.missions = new Missions(this); this.gestures = new Gestures(this);
     this.enemies.onKill = (e, o) => this.onEnemyKilled(e, o);
     this.hud = new Hud(this); this.hub = new Hub(this); this.mirror = new Mirror(this); this.spirits = new Spirits(this); this.dex = new Dex(this); this.tfHold = 0; this.tfFired = false; this.tfPending = null;
     this.crystals = new Crystals(this); this.chests = new Chests(this); this.arena = new Arena(this); this.activities = new Activities(this); this.drawActivities = (p, x, y, w, h, pre) => this.activities.draw(p, x, y, w, h, pre);
@@ -197,6 +198,20 @@ export class Game {
     if (this.drawActivities) this.drawActivities(p, x, yy + 40, w - mapS - 24, h - (yy + 40 - y), pre);
     this.drawCityMap(p, x + w - mapS, yy + 44, mapS);
   }
+  /** 0.27.3: the menu's MAP page: the city map as large as the panel allows, what you are doing now, and every quest in a list (the same colours and
+   *  ticks as the marks on the map). The travel buttons and the activity list are one button away. */
+  drawQuestMap(p, x, y, w, h, pre, toTravel) {
+    const s = Math.min(h, w - 290), M = this.missions, live = (M && M.active && M.active.kind !== 'roam' && M.active) || (this.net && this.net.live && MISSION_BY_ID[this.net.live.id]) || null, done = Save.data.done || {}, rx = x + s + 18, rw = w - s - 18;
+    this.drawCityMap(p, x, y, s);
+    p.text('ACTIVE QUEST', rx, y + 16, { size: 22, weight: 700, color: '#5cd6ff' });
+    if (live) { p.text(live.name, rx, y + 44, { size: 23, weight: 700, maxW: rw }); p.para((M.objective || '') + (M.sub ? '  -  ' + M.sub : ''), rx, y + 58, rw, { size: 17, color: '#d7def5', maxLines: 3, lh: 1.15 }); }
+    else p.para('None. Go to a mark on the map and talk to the quest giver standing there.', rx, y + 30, rw, { size: 17, color: '#8f9bc4', maxLines: 3, lh: 1.15 });
+    let yy = y + 132; p.text('QUESTS  (diamond = boss)', rx, yy, { size: 20, weight: 700, color: '#5cd6ff' });
+    for (const m of MISSIONS) { const at = m.site || m.at; if (!at || Math.abs(at[0]) > 350 || Math.abs(at[1]) > 350) continue; yy += 27; const col = m.kind === 'defend' ? '#5cd6ff' : m.kind === 'boss' ? '#ff7a1a' : m.kind === 'eliminate' || m.kind === 'heist' || m.kind === 'clear' ? '#ff5a4a' : '#ffd24a', on = live && live.id === m.id;
+      p.ctx.fillStyle = col; p.ctx.beginPath(); if (m.kind === 'boss') { p.ctx.moveTo(rx + 8, yy - 14); p.ctx.lineTo(rx + 16, yy - 6); p.ctx.lineTo(rx + 8, yy + 2); p.ctx.lineTo(rx, yy - 6); } else p.ctx.arc(rx + 8, yy - 6, 6, 0, 6.283); p.ctx.fill();
+      p.text((done[m.id] ? '✓ ' : '') + m.name + (on ? '  (active)' : ''), rx + 24, yy, { size: 18, weight: on ? 700 : 400, color: on ? '#ffffff' : done[m.id] ? '#7dffa0' : '#d7def5', maxW: rw - 24 }); }
+    p.btn(pre + 'trv', rx, y + h - 54, rw, 50, 'TRAVEL & ACTIVITIES', toTravel, { size: 21, fill: '#1f4a6b' });
+  }
   /**
    * The city from above: blocks, the tower, you, your squad, and every mission where it is. Each kind of mission has its own mark
    * (crossed swords = fight, shield = defend, skull = boss, ! = the rest); the one being played is ringed in white and labelled ACTIVE;
@@ -207,15 +222,17 @@ export class Game {
     p.rect(x, y, s, s, '#0a1224', 12, '#3a66c8', 3); c.fillStyle = '#16233f'; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) c.fillRect(sx(i * 72 - 24), sy(j * 72 - 24), 48 / (2 * E) * s, 48 / (2 * E) * s);
     c.fillStyle = '#5cd6ff'; c.fillRect(sx(-15), sy(-15), 30 / (2 * E) * s + 2, 30 / (2 * E) * s + 2); p.text('HQ', sx(0), sy(0) - 12, { size: 16, weight: 700, align: 'center', color: '#5cd6ff' });
     const marks = [];
-    for (const m of MISSIONS) { const at = m.site || m.at; if (!at || m.kind === 'training' || Math.abs(at[0]) > E || Math.abs(at[1]) > E) continue; const mx = sx(at[0]), my = sy(at[1]), on = m.id === act, col = m.kind === 'defend' ? '#5cd6ff' : m.kind === 'boss' ? '#ff7a1a' : m.kind === 'eliminate' || m.kind === 'heist' || m.kind === 'clear' ? '#ff5a4a' : '#ffd24a';
-      if (on) { c.beginPath(); c.arc(mx, my, 21, 0, 6.283); c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke(); }
-      c.beginPath(); c.arc(mx, my, 14, 0, 6.283); c.fillStyle = '#060a16'; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 3; c.lineCap = 'round';
+    for (const m of MISSIONS) { const at0 = m.site || m.at, at = at0 && m.kind === 'training' ? [at0[0] + 30, at0[1] + 30] : at0; if (!at || Math.abs(at[0]) > E || Math.abs(at[1]) > E) continue; const mx = sx(at[0]), my = sy(at[1]), on = m.id === act, big = m.kind === 'boss', col = m.kind === 'defend' ? '#5cd6ff' : m.kind === 'boss' ? '#ff7a1a' : m.kind === 'eliminate' || m.kind === 'heist' || m.kind === 'clear' ? '#ff5a4a' : '#ffd24a';
+      if (on) { c.beginPath(); c.arc(mx, my, big ? 25 : 21, 0, 6.283); c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke(); }
+      if (big) { c.beginPath(); for (let k = 0; k < 4; k++) { const a = k * 1.5708; c.lineTo(mx + Math.sin(a) * 19, my - Math.cos(a) * 19); } c.closePath(); c.fillStyle = '#060a16'; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); } // (boss quests: a diamond, not a circle)
+      else { c.beginPath(); c.arc(mx, my, 14, 0, 6.283); c.fillStyle = '#060a16'; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); }
+      c.beginPath(); c.arc(mx, my, 0.01, 0, 6.283); c.fillStyle = '#060a16'; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 3; c.lineCap = 'round';
       if (m.kind === 'defend') { c.beginPath(); c.moveTo(mx - 7, my - 7); c.lineTo(mx + 7, my - 7); c.lineTo(mx + 7, my + 1); c.lineTo(mx, my + 8); c.lineTo(mx - 7, my + 1); c.closePath(); c.fill(); }
       else if (m.kind === 'eliminate' || m.kind === 'heist' || m.kind === 'clear') { c.beginPath(); c.moveTo(mx - 7, my - 7); c.lineTo(mx + 7, my + 7); c.moveTo(mx + 7, my - 7); c.lineTo(mx - 7, my + 7); c.stroke(); }
       else if (m.kind === 'boss') { c.beginPath(); c.arc(mx, my - 2, 6, 0, 6.283); c.fill(); c.fillRect(mx - 4, my + 3, 8, 5); }
       else p.text('!', mx, my + 7, { size: 22, weight: 700, align: 'center', color: col });
       if (done[m.id]) { c.beginPath(); c.moveTo(mx + 6, my - 15); c.lineTo(mx + 11, my - 10); c.lineTo(mx + 19, my - 20); c.strokeStyle = '#7dffa0'; c.lineWidth = 4; c.stroke(); }
-      const right = mx < x + s - 150; p.text(on ? m.name + '  ACTIVE' : m.name, mx + (right ? 20 : -20), my + 5, { size: 15, weight: on ? 700 : 400, align: right ? 'left' : 'right', color: on ? '#ffffff' : '#b9c6ea', maxW: 150 }); marks.push({ id: m.id, kind: m.kind, x: at[0], z: at[1], active: on, done: !!done[m.id] });
+      const right = mx < x + s - 150; p.text(on ? m.name + '  ACTIVE' : m.name, mx + (right ? 22 : -22), my + 5, { size: s > 480 ? 17 : 15, weight: on || big ? 700 : 400, align: right ? 'left' : 'right', color: on ? '#ffffff' : '#b9c6ea', maxW: 150 }); marks.push({ id: m.id, kind: m.kind, boss: big, x: at[0], z: at[1], active: on, done: !!done[m.id] });
     }
     const dot = (h, col, label) => { if (!h || h.y < -400 || Math.abs(h.x) > E || Math.abs(h.z) > E) return; c.beginPath(); c.arc(sx(h.x), sy(h.z), 6, 0, 6.283); c.fillStyle = col; c.fill(); c.strokeStyle = '#000'; c.lineWidth = 2; c.stroke(); if (label) p.text(label, sx(h.x), sy(h.z) - 9, { size: 14, weight: 700, align: 'center', color: col }); };
     if (this.net) for (const pr of this.net.peers.values()) dot(pr.head, '#7dffa0', pr.name || 'Hero'); dot(this.rig.head, '#ffffff', 'YOU');
@@ -289,7 +306,7 @@ export class Game {
   }
   /** Everybody in the squad gets the kill reward (host and guests run this). */
   rewardKill(kind, level, pos, elite = false) {
-    Save.bump('kills'); if (kind === 'drone') Save.bump('drones'); if (kind === 'brute' || kind === 'ram') Save.bump('brutes'); if (kind === 'titan') Save.bump('bosses'); if (elite) Save.bump('elites');
+    Save.bump('kills'); if (kind === 'drone') Save.bump('drones'); if (kind === 'brute' || kind === 'ram') Save.bump('brutes'); if (kind === 'titan' || kind === 'warlord' || kind === 'matron') Save.bump('bosses'); if (elite) Save.bump('elites');
     const C = T.enemy[kind], m = elite ? ELITE.chips : 1; this.reward(C.xp * (1 + 0.1 * (level - 1)) * m, C.credits * m, pos);
     if (pos && C.credits > 0) this.chips.burst(pos, C.credits * m, { max: kind === 'titan' ? 40 : elite ? 22 : 14, spread: kind === 'titan' ? 4 : kind === 'brute' || kind === 'ram' ? 1.6 : 1 }); // the chips burst out of the demon and fly to you
     this.player.addUlt(kind === 'brute' || kind === 'ram' ? 14 : 7);
@@ -324,6 +341,17 @@ export class Game {
     if (this.manual) { /* tests drive update() themselves via __SV.step */ } else if (this.mode === 'attract') this.attract(dt); else this.update(dt, frame);
     if (this.city) { this.city.sky.position.copy(this.mode === 'attract' ? this.camera.getWorldPosition(_p) : this.rig.head); this.city.update(dt, this.time, this.mode === 'attract' ? null : this.rig.head, this.roadBlocks()); this.destruct && this.destruct.syncCars(); }
     this.renderer.render(this.scene, this.camera);
+  }
+  /** 0.27.3: open the menu straight at the map, or close it if the map is what is showing. */
+  toggleMap() { if (this.menuOpen && this.pause.page === 'map') { this.setPaused(false); return; } if (!this.menuOpen) this.setPaused(true); this.pause.page = 'map'; this.pause.panel.invalidate(); this.mapOpens = (this.mapOpens || 0) + 1; }
+  /** 0.27.3: make the player the size their hero is (Gamma Breaker: 3, and 4 in Gamma Overload; everyone else: 1). The body is scaled about the spot
+   *  it stands on: the ground under you and where your head is over it stay put, your head rises, and your hands end up three times further out.
+   *  Changing hero is a jump in size; the step up into Overload and back takes a quarter of a second. */
+  sizeTick(dt) {
+    const rig = this.rig, cur = rig.size, want = this.mode === 'world' && this.hero && this.hero.bodySize ? this.hero.bodySize() : 1; if (Math.abs(want - cur) < 1e-3) return;
+    const next = Math.abs(want - cur) > 1.5 ? want : cur + clamp(want - cur, -dt * 4, dt * 4), d = next - cur, hl = this.input.head.p;
+    _p.set(hl.x, 0, hl.z).applyAxisAngle(_up, rig.yaw); rig.group.position.x -= d * _p.x; rig.group.position.z -= d * _p.z; rig.group.position.y -= d * (hl.y - bodyCal());
+    rig.size = next; setBodySize(next); this.player.applySize(next); rig.pose(this.input); rig.resetTracking(); this.player.syncC(); this.player.clearContacts(); this.sizeChanges = (this.sizeChanges || 0) + 1;
   }
   /** 0.27: the demons on foot near you, for the traffic to brake for (the same few objects are reused every frame). */
   roadBlocks() {
@@ -362,6 +390,9 @@ export class Game {
     this.updateHeight(dt);
     // pause: click both thumbsticks (or the wrist button, or Quest's menu button: see enterVR)
     if ((inp.left.clickDown && inp.right.click) || (inp.right.clickDown && inp.left.click)) this.setPaused(!this.menuOpen);
+    // 0.27.3: the map from anywhere: press the LEFT thumbstick in and let go (without the right one, which with it is still the menu). Again closes it
+    if (inp.left.clickDown) this.mapArm = !inp.right.click; if (inp.right.click) this.mapArm = false;
+    if (this.mapArm && !inp.left.click) { this.mapArm = false; if (this.mode === 'world') this.toggleMap(); }
     if (this.inputGuard && !inp.left.pTrigger && !inp.right.pTrigger && !inp.left.pGrip && !inp.right.pGrip && !inp.left.a && !inp.right.a && !inp.left.b && !inp.right.b) this.inputGuard = false;
     const blocked = this.menuOpen || this.inputGuard; // menu open (squad: the world still runs) or buttons still held from the menu
     if (blocked) for (const h of inp.hands) h.busy();
@@ -375,7 +406,7 @@ export class Game {
       this.player.inputBlocked = this.menuOpen; if (!this.menuOpen) this.turn(rdt);
       this.spirits && this.spirits.preUpdate(dt); // grabbing and holding spirits (a busy hand gives the hero no input)
       this.dex.preUpdate(); // Y: the hero tablet
-      P.update(rdt); rig.finishMove(inp);
+      this.sizeTick(rdt); P.update(rdt); rig.finishMove(inp);
       this.gestures.update(rdt); this.fx.scope++; try { this.hero.update(dt); } finally { this.fx.scope--; } this.combat.melee(dt);
       this.enemies.update(dt); this.projectiles.update(dt); this.destruct && this.destruct.update(dt);
       this.missions && this.missions.update(dt); this.activities && this.activities.update(dt);
@@ -438,4 +469,4 @@ export class Game {
       state() { const P = g.player, r = g.rig; return { mode: g.mode, hero: g.hero && g.hero.id, pos: [r.head.x, r.head.y, r.head.z].map((n) => +n.toFixed(2)), vel: [P.vel.x, P.vel.y, P.vel.z].map((n) => +n.toFixed(2)), speed: +P.speed.toFixed(2), grounded: P.grounded, planted: P.planted, touch: P.contacts.map((c) => (c.touch ? (c.glued ? 'glued' : 'touch') + c.surf : '-')), hp: P.hp, energy: P.energy, ult: P.ult, enemies: g.enemies.count, dist: P.stats.distance, ground: +g.collision.groundHeight(r.head.x, r.head.z, r.head.y).toFixed(2), launches: P.launches, lastLaunch: +P.lastLaunch.toFixed(2), hanging: P.hanging, bounces: P.bounces, rest: BODY.rest, standH: g.standH, menuOpen: !!g.menuOpen }; } };
   }
 }
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);

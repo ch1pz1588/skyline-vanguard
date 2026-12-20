@@ -135,7 +135,10 @@ export function generateCity(seed = CITY.SEED) {
     const sc = rng.pick(streetCentres); const horiz = rng.chance(0.5);
     cars.push({ x: horiz ? along : sc + lane, z: horiz ? sc + lane : along, rot: horiz ? (lane > 0 ? 0 : Math.PI) : (lane > 0 ? Math.PI / 2 : -Math.PI / 2) + rng.range(-0.05, 0.05), color: rng.pick(carCols) });
   }
-  for (const sc of streetCentres) for (let a = -CITY.EXTENT; a <= CITY.EXTENT; a += 36) { lamps.push({ x: a + 18, z: sc + 11.4 }); lamps.push({ x: sc - 11.4, z: a }); }
+  // (0.27.3: a lamp post is only put up where it stands on a sidewalk. Every second post of the first row used to land 6 m from the middle of a
+  // crossing street, in the road: 100 posts in all, the "random light pole in the middle of the street")
+  const inRoad = (v) => streetCentres.some((c) => Math.abs(v - c) < 11);
+  for (const sc of streetCentres) for (let a = -CITY.EXTENT; a <= CITY.EXTENT; a += 36) { if (!inRoad(a + 18)) lamps.push({ x: a + 18, z: sc + 11.4 }); if (!inRoad(a)) lamps.push({ x: sc - 11.4, z: a }); }
   // Distant skyline ring so the world doesn't just end.
   for (let n = 0; n < 160; n++) {
     const ang = rng.range(0, Math.PI * 2), r = rng.range(430, 760), h = rng.range(30, 170), w = rng.range(18, 50);

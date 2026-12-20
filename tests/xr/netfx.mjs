@@ -23,9 +23,9 @@ check('two players in one private room see each other: name, chosen character an
 const r0 = b.replayed;
 await ev(A, () => { const g = window.__SV.game, H = g.hero; g.player.ult = 100; g.fx.scope++; H.ultimate(); g.fx.scope--; }); await pump(12);
 b = await peer(B); const afterUlt = b.replayed;
-check("Gamma Breaker's ultimate on one headset is drawn on the other (rings, flashes and bursts replayed there), and the other player sees his whole body 1.6x the size (0.27)", afterUlt - r0 >= 5 && b.scale === 1.6, J({ replayed: afterUlt - r0, scale: b.scale }));
+check("Gamma Breaker's ultimate on one headset is drawn on the other (rings, flashes and bursts replayed there), and the other player sees his whole body four times ordinary size (0.27.3)", afterUlt - r0 >= 5 && b.scale === 4, J({ replayed: afterUlt - r0, scale: b.scale }));
 await ev(A, () => { window.__SV.step(72 * 15); }); await pump(12); b = await peer(B);
-check('when Gamma Overload ends he is back to normal size for the other player too (1.2x: since 0.27 he is a size bigger than everyone)', b.scale === 1.2, J({ scale: b.scale }));
+check('when Gamma Overload ends he is back to his normal size for the other player too (three times everyone else\'s, since 0.27.3)', b.scale === 3, J({ scale: b.scale }));
 // B (Redline) fires his beam with the real input (hand at the ear, trigger + grip): A sees beams, with nobody calling anything by hand
 a = await peer(A); const a0 = a.replayed; await pose(B, { p: [0.18, 1.58, -0.02] }); await pump(3); await pose(B, { p: [0.18, 1.58, -0.02], grip: 1, trigger: 1 }); await pump(12);
 const bm = await ev(B, () => ({ beaming: window.__SV.game.hero.beaming, sent: window.__SV.game.net.fxSent })); await pose(B, {}); await pump(4); a = await peer(A);
@@ -70,5 +70,10 @@ const wk = await A.page.evaluate(() => { const D = window.__SV.game.destruct, r 
 for (let i = 0; i < 12; i++) { await Promise.all([A, B, C].map((t) => ev(t, () => window.__SV.step(6)))); await sleep(25); }
 const wk2 = await Promise.all([B, C].map((t) => t.page.evaluate((id) => { const D = window.__SV.game.destruct, r = D.blds[id]; return { dead: r.dead, n: D.blds.length, open: window.__SV.game.collision.clear(r.box[0] - 3, 5, (r.box[2] + r.box[5]) / 2, r.box[0] + 3, 5, (r.box[2] + r.box[5]) / 2) }; }, wk.id)));
 check('0.27: a building one player brings down comes down in the other two games as well (same building, walls gone from their collision world)', wk.dead && wk2.every((q) => q.dead && q.open && q.n === wk.n), J([wk, wk2]));
+// 0.27.3: a card one player throws is a card in the other players' games too
+await A.page.evaluate(() => { const g = window.__SV.game, V = g.player.c.constructor, h = g.rig.head; g.projectiles.fire({ kind: 'card', pos: new V(h.x, h.y + 1, h.z), vel: new V(0, 6, 0), dmg: 1, life: 2.2, hex: 0xff3fb4, scale: 1.8, look: 1 }); });
+for (let i = 0; i < 4; i++) { await Promise.all([A, B, C].map((t) => ev(t, () => window.__SV.step(3)))); await sleep(25); }
+const cards = await Promise.all([B, C].map((t) => t.page.evaluate(() => { const PR = window.__SV.game.projectiles; return PR.pool.filter((s) => s.on && s.cfg.card).map((s) => s.kind + ':' + s.look + ':' + s.scale); })));
+check('0.27.3: a card thrown by one player flies as a card (same size, same fully-charged look) in the other two games', cards.every((c) => c.length === 1 && c[0] === 'acard:1:1.8'), J(cards));
 check('no page errors on any of the three', A.errors.length + B.errors.length + C.errors.length === 0, J([A.errors.slice(0, 2), B.errors.slice(0, 2), C.errors.slice(0, 2)]));
 console.log(fails ? `FAILED ${fails}` : 'ALL PASSED'); await Promise.all([A.close(), B.close(), C.close()]); relay.close && relay.close(); process.exit(fails ? 1 : 0);

@@ -17,7 +17,7 @@ export const T = {
   xp: { base: 60, exp: 1.5, levelCap: 30, hpPerLevel: 0.08, dmgPerLevel: 0.07 },
   threadrunner: {
     range: 95, assistCone: 16, reelSpeed: 13, minLen: 4, pump: 7, maxSpeed: 50, releaseBoost: 1.07,
-    rapidRate: 4, rapidDamage: 9, rapidCost: 1.2, rapidCone: 9, rapidRange: 48, rapidSpeed: 70,
+    rapidRate: 3, rapidDamage: 9, rapidCost: 1.2, rapidCone: 9, rapidRange: 48, rapidSpeed: 70,
     snareCost: 28, snareCooldown: 7, snareRadius: 4.8, snareStun: 3.5, snareSpeed: 46,
     yankCost: 16, yankCooldown: 5, yankRange: 55, yankDamage: 30, yankStun: 1.8,
     kickCost: 20, kickCooldown: 3.5, kickRange: 55, kickSpeed: 42, kickDamage: 55,
@@ -31,14 +31,16 @@ export const T = {
   },
   aetherion: {
     // Dual Energy Cannons: each trigger fires its own hand (hold to keep firing)
-    flySpeed: 17, flyAccel: 2.2, // 0.27: both grips while hovering = fly where you look
+    // 0.27: both grips while hovering = fly where you look. 0.27.3: twice as fast (34 m/s), quicker to answer, a smooth glide down to a hover when you
+    // let go (flyBrake), the thumbsticks steer as well (left: forward, back and sideways; right, up and down: climb and descend), and flying has its own fuel rate
+    flySpeed: 34, flyAccel: 3.2, flyBrake: 2.2, flyCost: 13, stickDead: 0.15,
     airRate: 1.3, airDamage: 1.15, dashFwd: 17, dashUp: 3, landR: 4, landDmg: 28, landMin: 2.5, // 0.20: in the air the cannons fire 30% faster and each bolt hits 15% harder; a boost in the air goes forward; landing after a flight makes a small shockwave
     boltSpeed: 78, boltDamage: 13, fireRate: 5.5, boltRange: 90, aimSnap: 3.5, // aimSnap: degrees off the crosshair a shot still bends onto an enemy (aim assist)
     sightDist: 2.6, sightSize: 0.52, // each hand's crosshair floats this far in front of its palm, this wide (metres)
     // Aerial Boost: hold Grip + Trigger on a hand; launches when the charge fills
     boostCharge: 0.4, boostUp: 12.5, boostFwd: 4.5, boostCost: 22, boostCooldown: 0.8, thrustTime: 0.28,
     // Hover: hold Grip in the air after a boost; drains energy; refills on the ground, or after a pause in the air
-    hoverCost: 16, hoverDrag: 0.7, regenDelay: 1.2, groundRegen: 48, airRegen: 14, hoverRestart: 25,
+    hoverCost: 9, hoverDrag: 0.7, regenDelay: 1.2, groundRegen: 90, airRegen: 24, hoverRestart: 25,
     // Cosmic Missile Barrage: hands together (within ultTogether metres), hold both grips + both triggers until the big crosshair turns red, then push both hands forward
     ultTogether: 0.42, ultCharge: 1.1, pushDist: 0.18, ultTime: 3.2, ultRate: 0.075, missileDamage: 42, missileRadius: 4, missileSpeed: 40, lockCone: 32, lockRange: 110, maxLocks: 6,
   },
@@ -73,6 +75,9 @@ export const T = {
     hexer: { hp: 52, speed: 5.4, near: 17, far: 30, blinkAt: 8, blinkCd: 5, cast: 1.1, fire: 3.4, boltSpeed: 14, damage: 15, xp: 26, credits: 18, radius: 0.5 },
     titan: { hp: 4200, xp: 1400, credits: 1500 },
     wreck: { hp: 1, xp: 0, credits: 0, radius: 0.6 },
+    // 0.27.3: the two quest bosses (enemies/bosses.js). boss: true gives them the boss health multiplier instead of the ordinary one
+    warlord: { boss: true, hp: 3000, speed: 4.2, windup: 0.9, slamNear: 9, slamR: 11, slamDmg: 30, quakeGap: 7, quakeR: 5.5, quakeStep: 0.3, quakeDmg: 22, charge: 19, chargeTime: 1.6, chargeDmg: 34, xp: 900, credits: 700, radius: 2.2 },
+    matron: { boss: true, hp: 2200, speed: 6, near: 22, far: 40, blinkAt: 11, blinkCd: 4, cast: 1.0, fire: 2.6, fanSpeed: 26, fanStep: 0.2, fanDmg: 12, ringN: 14, ringSpeed: 13, ringDmg: 14, seekSpeed: 12, seekDmg: 16, xp: 900, credits: 700, radius: 1.5 },
     dummy: { hp: 320, xp: 0, credits: 0, radius: 0.5 },
     rival: { hp: 100, xp: 0, credits: 0, radius: 0.42 }, // the stand-in for another player in a Battle Hub battle
     chest: { hp: 1, xp: 40, credits: 0, radius: 0.5 }, // treasure chests (world/chests.js)

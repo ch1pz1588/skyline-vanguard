@@ -310,6 +310,46 @@ const DESIGNS = {
       ...hornPair([[0.4, 0.6, 0.06], [0.52, 0.76, 0.14]], 0.05, 0x1c2a2a, { segs: 3, radial: 5, tip: 0xd9e9d8 }),
     ],
   },
+  // KRAGMAW THE WALL-BREAKER (0.27.3, boss): an upright armoured giant: bronze plates over black hide, fists like anvils, a tall crown of horns,
+  // tusks. Drawn 2.4 times this size. Origin = body centre (feet at y -1.5).
+  warlord: {
+    vox: 0.06,
+    pal: { skin: { c: 0x2a1c1e, mottle: 0.2 }, plate: { c: 0x8a6436, mottle: 0.25 }, bone: { c: 0xd8cba8, mottle: 0.12 }, dark: { c: 0x141012 }, socket: { c: 0x5a2606, glow: 0.5, mottle: 0 }, grad: 0.35, scale: 1.4 },
+    prims: [
+      E([0, 0.25, 0], [0.62, 0.6, 0.45], 0, 'skin'), E([0, -0.35, 0.02], [0.5, 0.42, 0.4], 0.15, 'skin'), E([0, 0.35, -0.3], [0.5, 0.36, 0.2], 0.1, 'plate'), E([0, -0.42, -0.26], [0.34, 0.2, 0.16], 0.08, 'plate'),
+      E([0.72, 0.62, 0], [0.36, 0.3, 0.36], 0.12, 'plate', { mir: true }), C([0.78, 0.5, 0], [0.98, -0.1, -0.1], 0.22, 0.2, 0.1, 'skin', { mir: true }), C([0.98, -0.1, -0.1], [1.0, -0.7, -0.3], 0.22, 0.28, 0.1, 'plate', { mir: true }),
+      E([1.0, -0.9, -0.34], [0.3, 0.26, 0.3], 0.08, 'dark', { mir: true }), C([0.3, -0.6, 0], [0.36, -1.3, 0.02], 0.27, 0.21, 0.1, 'skin', { mir: true }), E([0.38, -1.4, -0.1], [0.25, 0.12, 0.35], 0.06, 'dark', { mir: true }),
+      E([0, 0.95, -0.08], [0.3, 0.3, 0.3], 0.12, 'skin'), E([0, 0.8, -0.27], [0.24, 0.16, 0.18], 0.08, 'bone'), E([0, 1.2, 0], [0.27, 0.14, 0.3], 0.08, 'plate'),
+      C([0.07, 1.0, -0.37], [0.19, 1.04, -0.32], 0.045, 0.04, 0.02, 'socket', { sub: true, mir: true }),
+    ],
+    parts: () => [
+      ...hornPair([[0.2, 1.22, 0], [0.52, 1.5, 0.05], [0.64, 1.95, -0.05], [0.5, 2.32, -0.22]], 0.11, 0x2c2420, { tip: 0xe6d8b6, segs: 10, radial: 8 }),
+      horn([[0, 1.3, 0.05], [0, 1.75, 0.12], [0, 2.1, 0.02]], 0.085, 0x2c2420, { tip: 0xe6d8b6, segs: 6, radial: 7 }),
+      ...hornPair([[0.14, 0.74, -0.4], [0.2, 0.92, -0.54]], 0.05, 0xe8dcc0, { segs: 3, radial: 6 }),
+      ...ballPair([0.13, 1.02, -0.36], [0.055, 0.03, 0.03], [0, 0.3, 0.25], 0xffd24a, 1),
+      ...hornPair([[0.78, 0.86, 0], [1.02, 1.24, 0.06]], 0.1, 0x8a6436, { tip: 0xe6d8b6, segs: 4, radial: 6 }), ...hornPair([[0.95, 0.7, 0.1], [1.25, 0.9, 0.2]], 0.08, 0x8a6436, { tip: 0xe6d8b6, segs: 4, radial: 6 }),
+      ...hornPair([[1.0, -0.72, -0.56], [1.02, -0.72, -0.76]], 0.07, 0xe6d8b6, { segs: 2, radial: 5 }), ...hornPair([[1.16, -0.9, -0.5], [1.26, -0.9, -0.68]], 0.06, 0xe6d8b6, { segs: 2, radial: 5 }),
+    ],
+  },
+  // THE HEX MATRON (0.27.3, boss): a tall caster in a dark robe with a wide collar fanned out behind a long pale mask, four thin arms (two raised,
+  // two held forward) and a crown of spines. Drawn 2.2 times this size. Origin = body centre (the robe's hem at y -1.3). Her three orbs are separate.
+  matron: {
+    vox: 0.045,
+    pal: { robe: { c: 0x1a1832, mottle: 0.18 }, dark: { c: 0x0b0a1a }, skin: { c: 0x6f6a86, mottle: 0.14 }, mask: { c: 0xdcd6e6, mottle: 0.08 }, socket: { c: 0x0c2a5a, glow: 0.6, mottle: 0 }, grad: 0.4 },
+    prims: [
+      C([0, -1.2, 0.02], [0, 0.2, 0], 0.55, 0.26, 0.12, 'robe'), E([0, -1.22, 0.02], [0.6, 0.08, 0.6], 0.05, 'dark'), E([0, 0.4, 0], [0.34, 0.34, 0.25], 0.12, 'robe'),
+      E([0, 0.78, 0.2], [0.62, 0.42, 0.07], 0.07, 'dark'), C([0, 0.62, -0.02], [0, 0.9, -0.06], 0.09, 0.08, 0.05, 'skin'),
+      E([0, 1.1, -0.1], [0.2, 0.3, 0.2], 0.06, 'mask'), E([0, 0.85, -0.2], [0.1, 0.14, 0.09], 0.06, 'mask'),
+      C([0.05, 1.14, -0.3], [0.14, 1.18, -0.26], 0.035, 0.03, 0.02, 'socket', { sub: true, mir: true }),
+      C([0.42, 0.5, 0], [0.75, 0.7, -0.1], 0.08, 0.06, 0.05, 'robe', { mir: true }), C([0.75, 0.7, -0.1], [0.95, 1.05, -0.3], 0.055, 0.045, 0.04, 'skin', { mir: true }), E([0.97, 1.1, -0.33], [0.07, 0.07, 0.08], 0.03, 'skin', { mir: true }),
+      C([0.4, 0.3, 0], [0.6, 0.0, -0.25], 0.07, 0.055, 0.05, 'robe', { mir: true }), C([0.6, 0.0, -0.25], [0.4, 0.1, -0.6], 0.05, 0.04, 0.04, 'skin', { mir: true }), E([0.38, 0.11, -0.64], [0.065, 0.065, 0.075], 0.03, 'skin', { mir: true }),
+    ],
+    parts: () => [
+      ...[-2, -1, 0, 1, 2].map((k) => horn([[k * 0.07, 1.36, -0.05], [k * 0.17, 1.74 - Math.abs(k) * 0.09, 0.02]], 0.035, 0x1a1832, { tip: 0xdcd6e6, segs: 3, radial: 6 })),
+      ...ballPair([0.095, 1.16, -0.285], [0.05, 0.022, 0.025], [0, 0.3, 0.3], 0x6ab8ff, 1),
+      ...hornPair([[0.55, 1.1, 0.24], [0.8, 1.32, 0.3]], 0.04, 0x0b0a1a, { tip: 0xdcd6e6, segs: 3, radial: 5 }), ...hornPair([[0.6, 0.8, 0.24], [0.9, 0.86, 0.3]], 0.04, 0x0b0a1a, { tip: 0xdcd6e6, segs: 3, radial: 5 }),
+    ],
+  },
   // FOUNDRY TITAN: a colossal demon forged in the foundry's furnaces: charred iron skin split by molten cracks, a furnace heart in its
   // chest (the core it shows in phase 3), fists held out to hurl fire. Body-local: feet at y 0, head at about 15.
   titan: {

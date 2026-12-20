@@ -17,7 +17,7 @@ import { ChargeReticle, FourCharge, handMotion, handPlace, inCone, groundAt } fr
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _o = new THREE.Vector3(), _s = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
-const BLADE = new THREE.ConeGeometry(0.016, 0.26, 5).rotateX(Math.PI); // (points along the open fingers: -y of the hand model)
+const BLADE = new THREE.ConeGeometry(0.027, 0.46, 5).rotateX(Math.PI); // (points along the open fingers: -y of the hand model)
 const C = {
   slashSpeed: 3.0, slashCd: 0.3, slashDmg: 22, slashRange: 1.8, slashCone: 50, // Silver Claw Slash
   pullBack: 0.12, thrust: 2.8, pounceCd: 2.5, pounceCost: 14, pounceSpeed: 19, pounceRange: 25, pounceDmg: 60, // Predator Pounce
@@ -29,13 +29,16 @@ const C = {
 };
 
 export class Razorback extends KitHero {
+  /** 0.27.3: his fingers hook instead of closing into a fist when a grip or trigger is held, so the long claws stay out in front of the hand and never
+   *  fold into his palm or wrist. */
+  handPose(i) { const h = this.g.input.hands[i]; return h.gripHeld || h.triggerHeld ? 'claw' : null; }
   constructor(g, id) {
     super(g, id); this.slashCd = [0, 0]; this.pounceCd = 0; this.ref = [null, null]; this.pounce = null; this.combo = 0; this.comboT = 0; this.lastSide = -1; this.comboCd = [0, 0];
     this.momentum = 0; this.momT = 0; this.four = new FourCharge(this, C.charge); this.crossed = false; this.frenzyT = 0; this.reticle = null; this.m = {}; this.place = [{}, {}];
     this.slashes = 0; this.pounces = 0; this.rends = 0; this.frenzies = 0; this.flurry = null; this.flurryHits = 0; this.bank = C.healBank; this.healed = 0; this.blades = [];
     // Berserker Unleashed: his three claws blaze. A long hooked blade of red light runs out from each claw (0.27: they follow the three
     // claws now, one from each of the three clawed fingertips, bent the way the claws bend), shown only while it runs
-    for (let i = 0; i < 2; i++) { const grp = new THREE.Group(), s = i === 0 ? -1 : 1; grp.visible = false; for (let k = -1; k <= 1; k++) { const m = new THREE.Mesh(BLADE, glowMat(k ? 0xff4b3a : 0xffb0a0, 0.9)); m.position.set(-s * 0.02, -0.2, -0.0085 + k * 0.019); m.rotation.x = -k * 0.1; m.rotation.z = s * 0.3; grp.add(m); } this.hands[i].mesh.add(grp); this.blades.push(grp); }
+    for (let i = 0; i < 2; i++) { const grp = new THREE.Group(), s = i === 0 ? -1 : 1; grp.visible = false; for (let k = -1; k <= 1; k++) { const m = new THREE.Mesh(BLADE, glowMat(k ? 0xff4b3a : 0xffb0a0, 0.9)); m.position.set(-s * 0.035, -0.3, -0.0085 + k * 0.03); m.rotation.x = -k * 0.12; m.rotation.z = s * 0.28; grp.add(m); } this.hands[i].mesh.add(grp); this.blades.push(grp); }
   }
   get customUlt() { return true; } // Apex Frenzy is the all-four gesture (tick), not hold-Y
   get ultHint() { return 'all 4, cross arms, pull apart'; }
@@ -80,7 +83,7 @@ export class Razorback extends KitHero {
   /** Three claw marks across an enemy along the swipe. */
   marks(p, dir, big = false) {
     const g = this.g; _c.crossVectors(dir, Y); if (_c.lengthSq() < 1e-4) _c.set(1, 0, 0); _c.normalize();
-    for (let k = -1; k <= 1; k++) { _a.copy(p).addScaledVector(_c, k * (big ? 0.16 : 0.09)).addScaledVector(dir, big ? -0.8 : -0.45); _b.copy(_a).addScaledVector(dir, big ? 1.6 : 0.9); g.fx.flashBeam(_a, _b, big ? 0.024 : 0.014, k ? 0xe8ecf2 : this.pal.glow, 0.2); }
+    for (let k = -1; k <= 1; k++) { _a.copy(p).addScaledVector(_c, k * (big ? 0.24 : 0.14)).addScaledVector(dir, big ? -0.9 : -0.55); _b.copy(_a).addScaledVector(dir, big ? 1.8 : 1.1); g.fx.flashBeam(_a, _b, big ? 0.034 : 0.022, k ? 0xe8ecf2 : this.pal.glow, 0.2); }
   }
   /** Claws through everything in a cone in front of the hand; returns how many were hit. */
   clawCone(i, dir, range, cone, dmg, big = false) {

@@ -38,7 +38,8 @@ export class PauseMenu {
   open(page = 'main') {
     const g = this.g, r = g.rig; this.isOpen = true; this.page = page; this.msg = '';
     _f.copy(r.headDir); _f.y = 0; if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1); _f.normalize();
-    this.panel.mesh.position.set(r.head.x + _f.x * 0.95, r.head.y - 0.12, r.head.z + _f.z * 0.95); this.panel.mesh.lookAt(r.head.x, r.head.y - 0.05, r.head.z);
+    const sz = r.size || 1; // (0.27.3: a giant's menu is as far off and as big as it would be for anyone, measured in his own arm lengths)
+    this.panel.mesh.position.set(r.head.x + _f.x * 0.95 * sz, r.head.y - 0.12 * sz, r.head.z + _f.z * 0.95 * sz); this.panel.mesh.scale.setScalar(sz); this.panel.mesh.lookAt(r.head.x, r.head.y - 0.05 * sz, r.head.z);
     this.panel.mesh.visible = true; this.pointers.add(this.panel); this.panel.invalidate(); g.sfx.play('confirm', null, 0.35);
   }
   close() { this.isOpen = false; this.panel.mesh.visible = false; this.pointers.remove(this.panel); this.pointers.hideAll(); this.cooldown = 0.4; }
@@ -70,7 +71,7 @@ export class PauseMenu {
       p.text(squad ? `Squad ${g.net.room}: the world keeps running, your controls are off` : 'Game paused', W / 2, 112, { size: 28, align: 'center', color: THEME.dim, maxW: W - 80 });
       const x0 = 50, bw = W - 100, hw = (bw - 16) / 2, by = 146;
       p.btn('resume', x0, by, bw, 92, 'RESUME GAME', () => g.setPaused(false), { size: 46, fill: '#1f6b3a' });
-      const items = [['chars', 'CHARACTERS & SPIRITS', () => { this.page = 'chars'; }], ['map', 'MAP & TRAVEL', () => { this.page = 'map'; }], ['set', 'SETTINGS', () => { this.page = 'settings'; }], ['ctl', 'CONTROLS', () => { this.page = 'controls'; }],
+      const items = [['chars', 'CHARACTERS & SPIRITS', () => { this.page = 'chars'; }], ['map', 'MAP & QUESTS', () => { this.page = 'map'; }], ['set', 'SETTINGS', () => { this.page = 'settings'; }], ['ctl', 'CONTROLS', () => { this.page = 'controls'; }],
         ['hq', 'RETURN TO HQ', () => { g.setPaused(false); g.goHub(); }], ['mm', 'MAIN MENU', () => { this.page = 'confirm'; }]];
       items.forEach(([id, label, fn], k) => p.btn(id, x0 + (k % 2) * (hw + 16), by + 110 + Math.floor(k / 2) * 100, hw, 86, label, fn, { size: 32, fill: id === 'mm' ? '#4a1f2a' : null }));
       if (squad) p.btn('leave', x0, H - 86, bw, 62, 'LEAVE SQUAD', () => { g.leaveSquad(); }, { size: 30 });
@@ -79,15 +80,16 @@ export class PauseMenu {
       back(); p.text('CHARACTERS & SPIRITS', W / 2 + 60, 56, { size: 44, align: 'center', weight: 700 });
       const all = Settings.get('unlockAll'), placed = HERO_IDS.filter((id) => Save.data.spirits && Save.data.spirits[id]).length;
       p.text(`Spirits in your shrine: ${placed} / ${HERO_IDS.length}${all ? '   (all heroes unlocked for testing)' : ''}`, W / 2, 108, { size: 26, align: 'center', color: THEME.gold });
-      const cw = (W - 60 - 3 * 12) / 4, ch = 250;
+      // (0.27.3: five to a row when there are more than eight forms. With four to a row the ninth card, Dealer, was drawn below the bottom of the panel)
+      const cols = FORM_IDS.length > 8 ? 5 : 4, cw = (W - 60 - (cols - 1) * 12) / cols, ch = 250;
       FORM_IDS.forEach((id, k) => {
-        const d = HEROES[id], x = 30 + (k % 4) * (cw + 12), y = 136 + Math.floor(k / 4) * (ch + 12), open = Save.isUnlocked(id, all), cur = Save.data.form === id, ra = d.spirit && SPIRIT_RARITY[d.spirit.rarity];
+        const d = HEROES[id], x = 30 + (k % cols) * (cw + 12), y = 136 + Math.floor(k / cols) * (ch + 12), open = Save.isUnlocked(id, all), cur = Save.data.form === id, ra = d.spirit && SPIRIT_RARITY[d.spirit.rarity];
         p.rect(x, y, cw, ch, cur ? '#1c3b6e' : THEME.panel, 16, cur ? THEME.accent : THEME.line, cur ? 4 : 2);
-        p.text(open || id === 'monkey' ? d.name : '???', x + cw / 2, y + 36, { size: 30, weight: 700, align: 'center', maxW: cw - 20 });
+        p.text(open || id === 'monkey' ? d.name : '???', x + cw / 2, y + 36, { size: cols > 4 ? 26 : 30, weight: 700, align: 'center', maxW: cw - 16 });
         if (ra) p.text(ra.name.toUpperCase(), x + cw / 2, y + 70, { size: 22, weight: 700, align: 'center', color: '#' + ra.color.toString(16).padStart(6, '0') });
         else p.text('YOUR START FORM', x + cw / 2, y + 70, { size: 22, weight: 700, align: 'center', color: THEME.gold });
         p.para(open ? (d.title || '') : (d.spirit ? d.spirit.hint : ''), x + 12, y + 96, cw - 24, { size: 20, color: THEME.dim, maxLines: 4, lh: 1.1 });
-        p.btn('tf' + id, x + 12, y + ch - 70, cw - 24, 58, cur ? 'CURRENT' : open ? 'TRANSFORM' : 'LOCKED', () => { g.setPaused(false); g.transform(id); }, { size: 26, enabled: open && !cur, fill: open && !cur ? '#1f6b3a' : null });
+        p.btn('tf' + id, x + 12, y + ch - 70, cw - 24, 58, cur ? 'CURRENT' : open ? 'TRANSFORM' : 'LOCKED', () => { g.setPaused(false); g.transform(id); }, { size: cols > 4 ? 23 : 26, enabled: open && !cur, fill: open && !cur ? '#1f6b3a' : null });
       });
     } else if (this.page === 'settings') {
       back(); p.text('SETTINGS', W / 2 + 60, 56, { size: 46, align: 'center', weight: 700 });
@@ -100,7 +102,10 @@ export class PauseMenu {
         rows.forEach(([a, b], j) => { p.text(a, x, yy + 34 + j * 34, { size: 21, color: THEME.text, maxW: colW * 0.55 }); p.text(b, x + colW, yy + 34 + j * 34, { size: 21, color: THEME.gold, align: 'right', maxW: colW * 0.43 }); });
       });
     } else if (this.page === 'map') {
-      back(); p.text('MAP & TRAVEL', W / 2 + 60, 56, { size: 46, align: 'center', weight: 700 });
+      back(); p.text('MAP', W / 2 + 60, 56, { size: 46, align: 'center', weight: 700 }); p.text('left thumbstick click: open / close', W - 30, 60, { size: 18, align: 'right', color: THEME.dim });
+      if (g.drawQuestMap) g.drawQuestMap(p, 26, 96, W - 52, H - 112, 'pq', () => { this.page = 'travel'; });
+    } else if (this.page === 'travel') {
+      p.btn('pback', 26, 24, 150, 64, '‹ MAP', () => { this.page = 'map'; }, { size: 32 }); p.text('TRAVEL & ACTIVITIES', W / 2 + 60, 56, { size: 42, align: 'center', weight: 700 });
       if (g.drawMapPage) g.drawMapPage(p, 26, 100, W - 52, H - 120, 'pm'); else p.text('The map arrives with the open world.', W / 2, H / 2, { size: 30, align: 'center', color: THEME.dim });
     } else if (this.page === 'confirm') {
       p.text('RETURN TO THE MAIN MENU?', W / 2, 180, { size: 46, align: 'center', weight: 700 });

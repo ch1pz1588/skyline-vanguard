@@ -82,6 +82,16 @@ Hand tracking (no controllers) also works: pinch = trigger, fist = grip, thumb +
 
 ## The six heroes
 
+### 0.27.3: what changed
+
+- **The map:** press the LEFT thumbstick in and let go, anywhere. Again to close.
+- **Aetherion:** while hovering, both grips fly where you look (34 m/s). Left stick: forward, back, sideways. Right stick up and down: climb, descend.
+- **Dealer:** bring an end of the staff down hard onto the ground to be thrown about 6.5 m into the air (1.2 s cooldown).
+- **Gamma Breaker:** three times the size of everyone (four times in Gamma Overload). Same controls.
+- **Redline:** the Continuous Beam is one laser: aim it.
+- **Thread Runner:** 3 web balls a second.
+- **Boss quests:** The Wall-Breaker (north-west) and The Hex Matron (north): the diamonds on the map. Watch the rings on the street and her orbs.
+
 ### 0.27: what changed
 
 - **Aetherion:** while hovering (one grip), hold BOTH grips with no triggers to fly where you look (up to 17 m/s). Look up to climb, down to descend. One grip is still the hover. The tank is half as big again.

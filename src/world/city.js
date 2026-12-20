@@ -171,6 +171,9 @@ void main() {
     col = mix(col, mix(vec3(0.025, 0.04, 0.075), vec3(1.0, 0.72, 0.38) * (1.0 + 0.4 * h), step(0.46, h) * (1.0 - uDay)), win);
   }
 #endif
+  // 0.27.3: walls are a little darker where they meet the street (so buildings sit on the ground instead of floating on it), and a little
+  // brighter high up, where more of the sky lights them
+  if (abs(n.y) < 0.5) col *= (0.8 + 0.2 * smoothstep(0.0, 3.2, vWorld.y)) * (1.0 + 0.07 * smoothstep(20.0, 120.0, vWorld.y));
   col += vCol * (uGlow + uNightGlow * (1.0 - uDay));
   float fog = 1.0 - exp(-pow(vDepth * uFogDensity, 2.0));
   gl_FragColor = vec4(mix(col, uFogColor, clamp(fog, 0.0, 1.0)), 1.0);
@@ -200,6 +203,7 @@ void main() {
       vec2 g = abs(fract(p / 1.5) - 0.5);
       col = vec3(0.72, 0.71, 0.68) * (0.94 + 0.08 * hash(floor(p / 1.5))) * (1.0 - 0.13 * step(0.46, max(g.x, g.y)));
       col = mix(col, vec3(0.58, 0.58, 0.6), step(24.6, m));
+      col *= 0.88 + 0.12 * smoothstep(22.0, 22.9, m);        // (0.27.3) shade along the foot of the walls
     } else {                                                // plaza: red brick in a running bond
       float row = floor(p.y / 0.3), bx = p.x / 0.62 + 0.5 * mod(row, 2.0);
       float mortar = max(step(0.86, fract(p.y / 0.3)), step(0.93, fract(bx)));
@@ -213,6 +217,8 @@ void main() {
       float yellow = step(0.1, d) * step(d, 0.32);
       float lines = max(step(0.5, fract(run / 6.0)) * step(abs(d - 5.4), 0.1), step(abs(d - 10.2), 0.1));
       float zebra = step(19.0, along) * step(along, 23.8) * step(d, 10.4) * step(0.5, fract(across / 1.2));
+      // (0.27.3) grime in the gutters, and two paler strips in each lane where the tyres run
+      col *= (1.0 - 0.15 * smoothstep(8.8, 11.0, d)) * (1.0 + 0.05 * (exp(-pow((d - 2.8) / 0.55, 2.0)) + exp(-pow((d - 7.8) / 0.55, 2.0))));
       col = mix(col, vec3(0.95, 0.76, 0.16), yellow * 0.92);
       col = mix(col, vec3(0.9), max(lines, zebra) * 0.85);
     } else {                                                // a manhole cover in every crossing
