@@ -33,7 +33,7 @@ export const T = {
     // Dual Energy Cannons: each trigger fires its own hand (hold to keep firing)
     // 0.27: both grips while hovering = fly where you look. 0.27.3: twice as fast (34 m/s), quicker to answer, a smooth glide down to a hover when you
     // let go (flyBrake), the thumbsticks steer as well (left: forward, back and sideways; right, up and down: climb and descend), and flying has its own fuel rate
-    flySpeed: 34, flyAccel: 3.2, flyBrake: 2.2, flyCost: 13, stickDead: 0.15,
+    flySpeed: 34, flyAccel: 3.2, flyBrake: 2.2, flyCost: 13, stickDead: 0.15, flyTurn: 9,
     airRate: 1.3, airDamage: 1.15, dashFwd: 17, dashUp: 3, landR: 4, landDmg: 28, landMin: 2.5, // 0.20: in the air the cannons fire 30% faster and each bolt hits 15% harder; a boost in the air goes forward; landing after a flight makes a small shockwave
     boltSpeed: 78, boltDamage: 13, fireRate: 5.5, boltRange: 90, aimSnap: 3.5, // aimSnap: degrees off the crosshair a shot still bends onto an enemy (aim assist)
     sightDist: 2.6, sightSize: 0.52, // each hand's crosshair floats this far in front of its palm, this wide (metres)
@@ -62,7 +62,7 @@ export const T = {
     // in the air the beam pushes you the other way
     jetAccel: 34, jetGravity: 0.45, jetMax: 26,
     // Unleashed: pull the plate off (the hand must travel pullDist away from where it took hold)
-    pullDist: 0.16, groundPush: 11, groundPushMax: 3.4, ultFrom: 0.7, ultRamp: 0.33, ultRampMax: 2, ultKnock: 7, ultTime: 6, ultDps: 320, ultWidth: 0.9, ultRange: 150, ultGravity: 0.3,
+    pullDist: 0.16, groundPush: 11, groundPushMax: 3.4, ultFrom: 0.7, ultRamp: 0.33, ultRampMax: 2, ultKnock: 7, ultTime: 6, ultDps: 320, ultWidth: 1.3, ultNear: 1.5, ultRange: 150, ultGravity: 0.3,
   },
   enemy: {
     hpMul: 1.65, bossHpMul: 1.3, // 0.19: enemies last longer (asked for: 'more durable, not damage sponges'). Players' damage is unchanged
@@ -73,11 +73,20 @@ export const T = {
     // blinks away when you get close and sends one slow hex orb that follows you and bursts.
     ram: { hp: 340, speed: 3.6, charge: 17, chargeRange: 18, windup: 0.85, chargeTime: 1.5, damage: 24, knock: 2.3, xp: 60, credits: 44, radius: 0.95 },
     hexer: { hp: 52, speed: 5.4, near: 17, far: 30, blinkAt: 8, blinkCd: 5, cast: 1.1, fire: 3.4, boltSpeed: 14, damage: 15, xp: 26, credits: 18, radius: 0.5 },
-    titan: { hp: 4200, xp: 1400, credits: 1500 },
+    // 0.27.4: the Shuffler, an easy first demon: slow, on foot, little health, one slow head-butt it warns you about. Nothing else
+    grub: { hp: 30, speed: 2.2, damage: 6, windup: 0.8, reach: 2.3, xp: 8, credits: 6, radius: 0.42 },
+    // 0.27.4: every demon has more than one attack now (which one it picks depends on how far you are, and it does not repeat itself):
+    //   Gloomwing: a bolt (middle range), a fan of three (far), a dive at you (near). Imp: its burst, a clawing swipe (close), a lobbed fire bomb (far or out of sight).
+    //   Brute: slam, rock, and a three-rock barrage once it is hurt. Ramhorn: its charge and a stomp when you stand beside it. Hexer: its orb and a rune that erupts under you.
+    moves: { diveRange: 16, diveSpeed: 26, diveTime: 0.9, diveWarn: 0.7, diveDmg: 13, fanRange: 30, swipeRange: 2.8, swipeWarn: 0.4, swipeDmg: 9, swipeCd: 2.6, lobRange: 26, lobCd: 5, lobDmg: 12, lobR: 2.8,
+      barrageCd: 7, stompRange: 4.6, stompWarn: 0.65, stompDmg: 15, stompR: 5.2, stompCd: 4, runeWarn: 1.2, runeR: 3.2, runeDmg: 16 },
+    titan: { hp: 5000, xp: 1400, credits: 1500 },
     wreck: { hp: 1, xp: 0, credits: 0, radius: 0.6 },
+    civ: { hp: 100, xp: 0, credits: 0, radius: 0.42 },
     // 0.27.3: the two quest bosses (enemies/bosses.js). boss: true gives them the boss health multiplier instead of the ordinary one
-    warlord: { boss: true, hp: 3000, speed: 4.2, windup: 0.9, slamNear: 9, slamR: 11, slamDmg: 30, quakeGap: 7, quakeR: 5.5, quakeStep: 0.3, quakeDmg: 22, charge: 19, chargeTime: 1.6, chargeDmg: 34, xp: 900, credits: 700, radius: 2.2 },
-    matron: { boss: true, hp: 2200, speed: 6, near: 22, far: 40, blinkAt: 11, blinkCd: 4, cast: 1.0, fire: 2.6, fanSpeed: 26, fanStep: 0.2, fanDmg: 12, ringN: 14, ringSpeed: 13, ringDmg: 14, seekSpeed: 12, seekDmg: 16, xp: 900, credits: 700, radius: 1.5 },
+    // (0.27.4: both bosses have a quarter more health, a new attack each, something extra below half health, and call help when they get angry)
+    warlord: { boss: true, hp: 3800, rainN: 5, rainR: 4.5, rainDmg: 24, rainWarn: 1.3, afterR: 16, afterDmg: 22, speed: 4.2, windup: 0.9, slamNear: 9, slamR: 11, slamDmg: 30, quakeGap: 7, quakeR: 5.5, quakeStep: 0.3, quakeDmg: 22, charge: 19, chargeTime: 1.6, chargeDmg: 34, xp: 900, credits: 700, radius: 2.2 },
+    matron: { boss: true, hp: 2800, runeR: 3.6, runeDmg: 18, runeWarn: 1.2, speed: 6, near: 22, far: 40, blinkAt: 11, blinkCd: 4, cast: 1.0, fire: 2.6, fanSpeed: 26, fanStep: 0.2, fanDmg: 12, ringN: 14, ringSpeed: 13, ringDmg: 14, seekSpeed: 12, seekDmg: 16, xp: 900, credits: 700, radius: 1.5 },
     dummy: { hp: 320, xp: 0, credits: 0, radius: 0.5 },
     rival: { hp: 100, xp: 0, credits: 0, radius: 0.42 }, // the stand-in for another player in a Battle Hub battle
     chest: { hp: 1, xp: 40, credits: 0, radius: 0.5 }, // treasure chests (world/chests.js)
@@ -87,7 +96,11 @@ export const T = {
   // 0.27: what can be wrecked. Cars: 240 health, blow up (hurting demons within 5 m), a burnt shell for 14 s, a new car drives in after 45 s.
   // Buildings: 1,400 health plus 20 a metre of height, come down in 1.8 s to rubble you can walk over. Nothing within safeR metres of the
   // headquarters (where you start) can be damaged. punchSpeed: how fast a hand must be going INTO a wall or a car door for it to count as a punch.
-  destruct: { carHp: 240, carRespawn: 45, husk: 14, carBlast: 70, carBlastR: 5, bldHp: 1400, bldHpPerM: 20, fallTime: 1.8, rubble: 0.45, safeR: 80, punchSpeed: 4, reach: 0.3, minR: 1.5 },
+  destruct: { carHp: 240, carRespawn: 45, husk: 14, carBlast: 70, carBlastR: 5, bldHp: 1400, bldHpPerM: 20, fallTime: 1.8, rubble: 0.45, safeR: 80, punchSpeed: 4, reach: 0.3, minR: 1.5,
+    // 0.27.4, Gamma Breaker picks things up: a thrown car does carThrow damage within carThrowR metres of where it lands, a piece of rubble rockThrow within rockThrowR
+    carThrow: 240, carThrowR: 6.5, rockThrow: 130, rockThrowR: 4, tossG: 22 },
+  // 0.27.4: civilians. count of them near you, spawned between near and far metres away and removed beyond far; run = how fast a frightened one runs
+  civ: { count: 12, near: 40, far: 105, run: 4.6 },
   mission: { eventEvery: 55, eventRadius: 160 },
   comfort: { vignetteStart: 9, vignetteFull: 38 },
 };

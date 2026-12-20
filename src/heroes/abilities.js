@@ -175,7 +175,7 @@ class Returning extends Basic {
   launch(o = {}) {
     const g = this.g, H = this.H, w = g.rig.hands[this.hand]; if (!this.inHand || !w.present) return false;
     if (o.from) this.p.copy(o.from); else this.p.copy(w.pos).addScaledVector(w.dir, 0.3);
-    const d = o.dir ? throwAim(H, this.p, _d.copy(o.dir).normalize()) : aimDir(H, this.hand, 9, this.b.range || 34, _d); // o.dir: the way a flung hand was moving
+    const d = o.dir ? (o.noAim ? _d.copy(o.dir).normalize() : throwAim(H, this.p, _d.copy(o.dir).normalize())) : aimDir(H, this.hand, 9, this.b.range || 34, _d); this.steer = o.steer || null; // o.dir: the way a flung hand was moving
     this.v.copy(d).multiplyScalar(this.b.speed || 36); if (!o.dir) this.v.addScaledVector(w.rel, 0.4); if (o.power) this.v.multiplyScalar(o.power); this.state = 'out'; this.d = 0; this.t = 0; this.hit.clear();
     this.bounces = o.bounces || 0; this.mul = o.mul || 1; this.dmg = o.dmg || this.b.dmg || 34;
     if (!this.mesh && H.propMesh) this.mesh = H.propMesh(this.hand); if (this.mesh) { g.scene.add(this.mesh); this.mesh.visible = true; this.mesh.position.copy(this.p); }
@@ -187,6 +187,9 @@ class Returning extends Basic {
     if (this.state === 'back') { const target = this.returnTarget(_c); _a.copy(target).sub(this.p); const dd = _a.length();
       if (dd < 0.45 || this.t > 6) { this.catch(); return; } this.v.copy(_a).multiplyScalar(Math.min(sp * 1.4, Math.max(dd * 6, sp)) / dd); }
     else if (this.d > (this.b.range || 34) || this.t > 2.4) this.turn();
+    if (this.state === 'out' && this.steer) { // 0.27.4: a thrown shield bends a little toward a demon almost dead ahead of it (a few degrees a second: no lock)
+      const S = this.steer, sp2 = this.v.length(), dir = _a.copy(this.v).multiplyScalar(1 / (sp2 || 1)), e = H.pickEnemy(this.p, dir, S.range, S.cone, false, (q) => !this.hit.has(q));
+      if (e) { const to = _b.copy(e.pos).sub(this.p).normalize(), ang = Math.acos(Math.max(-1, Math.min(1, dir.dot(to)))); if (ang > 1e-4) { dir.lerp(to, Math.min(1, S.rate * dt / ang)).normalize(); this.v.copy(dir).multiplyScalar(sp2); this.steered = (this.steered || 0) + Math.min(ang, S.rate * dt); } } }
     const step = this.v.length() * dt; _a.copy(this.v).normalize();
     const wh = this.state === 'out' ? g.collision.raycast(this.p.x, this.p.y, this.p.z, _a.x, _a.y, _a.z, step + 0.15) : null;
     if (wh) { g.fx.burst(_b.set(wh.x, wh.y, wh.z), this.hex, 10, 4, 0.06, 0.3); g.sfx.play('stomp', _b, 0.5, 1.5); if (!this.ricochet()) this.turn(); }

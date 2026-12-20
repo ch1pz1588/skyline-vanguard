@@ -37,6 +37,7 @@ function washTexture() {
   WASH = new THREE.CanvasTexture(cv); WASH.colorSpace = THREE.SRGBColorSpace; return WASH;
 }
 
+const _f3 = new THREE.Vector3(), _upY = new THREE.Vector3(0, 1, 0);
 export class Redline extends Hero {
   get ultHint() { return 'reach to your visor, grip + trigger, pull'; }
   get customUlt() { return true; } // pulling the plate off replaces the shared hold-Y ultimate
@@ -145,7 +146,13 @@ export class Redline extends Hero {
     // (the beam goes on through enemies to the wall behind them: everything in its path burns)
     const wh = g.collision.raycast(h.x, h.y, h.z, d.x, d.y, d.z, range), len = wh ? wh.t : range, end = _e.copy(h).addScaledVector(d, len);
     if (big) { // Unleashed is ONE laser, and you are inside it: it fills your whole view (white-hot in the middle, red-orange to the edges). No separate beams. It is drawn wide enough (70 degrees to its edge) that its corners never come into view as it turns
-      this.stopBeam(); this.netT = (this.netT || 0) - dt; if (this.netT <= 0) { this.netT = 0.1; fx.netBeam(h, end, C.ultWidth * 0.5, glow); fx.netBeam(h, end, C.ultWidth * 0.2, HOT); } const w = this.wash; if (w) { const t = (this.washT = (this.washT || 0) + dt), k = 7 * (1 + 0.05 * Math.sin(t * 31) + 0.03 * Math.sin(t * 53)); w.visible = true; w.position.copy(h).addScaledVector(d, 1.3); w.quaternion.copy(g.rig.headQ); w.rotateZ(t * 1.7); w.scale.set(k, k, 1); w.material.opacity = 0.82 + 0.12 * Math.sin(t * 40); }
+      // 0.27.4: it is drawn as ONE real beam now, like the Continuous Beam but far bigger: a thin white root out of the visor, then the full beam
+      // from ultNear metres ahead to wherever you are looking. (The red wash that filled the whole view read as many rays, not one laser: it is off)
+      if (!this.beam) { this.beam = fx.beam(); this.core = fx.beam(); } if (!this.root) this.root = fx.beam();
+      // (in your own view the big beam starts a little below your line of sight and runs to the point you are looking at, so you see it as a beam
+      // going out ahead of you; drawn dead along your eye line you would be inside it and see nothing. Other players get the true line, from the visor)
+      { const fl = 0.92 + Math.random() * 0.16, o3 = _f3.copy(A.o).addScaledVector(d, Math.min(C.ultNear, len * 0.5)).addScaledVector(g.rig.headUp || _upY, -(width * 0.5 + 0.22)); this.root.set(A.o, o3, 0.09 * fl, HOT, 0.95); this.beam.set(o3, end, width * 0.5 * fl, glow, 0.82); this.core.set(o3, end, width * 0.2 * fl, HOT, 0.95); }
+      this.netT = (this.netT || 0) - dt; if (this.netT <= 0) { this.netT = 0.1; fx.netBeam(h, end, C.ultWidth * 0.5, glow); fx.netBeam(h, end, C.ultWidth * 0.2, HOT); } const w = null; if (this.wash) this.wash.visible = false; if (w) { const t = (this.washT = (this.washT || 0) + dt), k = 7 * (1 + 0.05 * Math.sin(t * 31) + 0.03 * Math.sin(t * 53)); w.visible = true; w.position.copy(h).addScaledVector(d, 1.3); w.quaternion.copy(g.rig.headQ); w.rotateZ(t * 1.7); w.scale.set(k, k, 1); w.material.opacity = 0.82 + 0.12 * Math.sin(t * 40); }
     } else {
     if (!this.beam) { this.beam = fx.beam(); this.core = fx.beam(); }
     // (the ordinary beam is drawn from just under your eyes, so you look along it)
@@ -161,12 +168,12 @@ export class Redline extends Hero {
     const X = this.expo || (this.expo = new Map()), seen = this.expoSeen = (this.expoSeen || 0) + 1;
     // (0.27.3: the Continuous Beam is ONE laser. It burns what is actually inside the beam, along the line you are looking down, and nothing else:
     // before, everything inside the display's box burned and a thin extra laser was drawn out to each of them, which looked like several lasers locking on)
-    const hitR = Math.max(C.beamHitR || 0.32, width * 0.5);
-    for (const e of g.enemies.list) { if (!e.alive || !(big ? this.inView(e, haz, hel, range) : this.inBeam(e, h, d, len, hitR))) continue; let k = 1; if (big) { const x = X.get(e), t = x && x.seen === seen - 1 ? x.t + C.beamTick : 0; X.set(e, { t, seen }); k = Math.min(C.ultRampMax, C.ultFrom + C.ultRamp * t); this.rampK = k; }
+    const hitR = big ? width * 0.5 + 0.35 : Math.max(C.beamHitR || 0.32, width * 0.5);
+    for (const e of g.enemies.list) { if (!e.alive || !this.inBeam(e, h, d, len, hitR)) continue; let k = 1; if (big) { const x = X.get(e), t = x && x.seen === seen - 1 ? x.t + C.beamTick : 0; X.set(e, { t, seen }); k = Math.min(C.ultRampMax, C.ultFrom + C.ultRamp * t); this.rampK = k; }
       if (strike(this, e, dmg * k, e.pos, null, { knock: big ? _c.copy(d).multiplyScalar(C.ultKnock).setY(Math.max(d.y * C.ultKnock, 1.5)) : null }) > 0) { n++; this.burned = (this.burned || 0) + 1; fx.flash(e.pos, glow, big ? 1.5 : 0.7, 0.1); } }
     if (n && !big) g.sfx.play('hit', A.p, 0.25, 1.6);
   }
-  stopBeam() { if (this.beam) { this.beam.release(); this.core.release(); this.beam = this.core = null; } }
+  stopBeam() { if (this.beam) { this.beam.release(); this.core.release(); this.beam = this.core = null; } if (this.root) { this.root.release(); this.root = null; } }
   /** The size of the Unleashed laser in your view, in degrees from the middle to its edge. */
   washHalfAngle() { const w = this.wash; return w && w.visible ? Math.atan2(w.scale.x / 2, 1.3) * 180 / Math.PI : 0; }
   /** The plate comes off in hand i: the ultimate starts. */

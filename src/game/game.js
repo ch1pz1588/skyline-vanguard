@@ -46,6 +46,7 @@ import { Net } from '../net/net.js';
 import { Gestures } from '../core/gestures.js';
 import { HERO_IDS, FORM_IDS, HEROES } from '../data/heroes.js';
 import { Destruction } from '../world/destruct.js';
+import { Civilians } from '../world/civilians.js';
 
 export class Game {
   constructor(canvas, opts = {}) {
@@ -82,7 +83,7 @@ export class Game {
     this.pause = new PauseMenu(this); this.title = new TitleMenu(this); this.applyBodyHeight(); Settings.onChange((k) => { if (k === 'groundAdj') this.applyBodyHeight(); });
     // menu text is drawn on canvases: once the web font arrives, redraw so it does not stay in the fallback font
     if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 40px "Barlow Condensed"'), document.fonts.load('700 40px "Barlow Condensed"')]).then(() => { this.hub.con.invalidate(); this.pause.panel.invalidate(); this.title.panel.invalidate(); this.hud.vitals.invalidate(); this.hud.main.invalidate(); }).catch(() => {});
-    this.destruct = new Destruction(this);
+    this.destruct = new Destruction(this); this.civs = new Civilians(this);
     progress(0.8); this.setHero(Save.data.form || 'monkey', true); progress(1);
   }
   heroIds() { return FORM_IDS; }
@@ -356,7 +357,7 @@ export class Game {
   /** 0.27: the demons on foot near you, for the traffic to brake for (the same few objects are reused every frame). */
   roadBlocks() {
     const out = this._rb || (this._rb = []), h = this.rig.head; out.length = 0; if (this.mode !== 'world' || h.y > 60) return out;
-    for (const e of this.enemies.list) { if (out.length >= 12) break; if (e.alive && !e.passive && e.kind !== 'drone' && e.pos.y < 4 && Math.abs(e.pos.x - h.x) < 80 && Math.abs(e.pos.z - h.z) < 80) out.push(e.pos); }
+    for (const e of this.enemies.list) { if (out.length >= 12) break; if (e.alive && (!e.passive || e.civ) && e.kind !== 'drone' && e.pos.y < 4 && Math.abs(e.pos.x - h.x) < 80 && Math.abs(e.pos.z - h.z) < 80) out.push(e.pos); }
     return out;
   }
   /** One frame of the clock. Slow motion slows the WORLD (enemies, shots, effects, cooldowns), never you: your hands and body always move by realDt.
@@ -409,7 +410,7 @@ export class Game {
       this.sizeTick(rdt); P.update(rdt); rig.finishMove(inp);
       this.gestures.update(rdt); this.fx.scope++; try { this.hero.update(dt); } finally { this.fx.scope--; } this.combat.melee(dt);
       this.enemies.update(dt); this.projectiles.update(dt); this.destruct && this.destruct.update(dt);
-      this.missions && this.missions.update(dt); this.activities && this.activities.update(dt);
+      this.missions && this.missions.update(dt); this.activities && this.activities.update(dt); this.civs && this.civs.update(dt);
       this.spirits && this.spirits.update(dt);
       this.net && this.net.update(dt);
     } else rig.finishMove(inp);

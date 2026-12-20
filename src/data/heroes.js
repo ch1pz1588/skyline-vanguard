@@ -87,6 +87,7 @@ export const HEROES = {
       { id: 'move', name: 'Storm Rider', desc: '+8% flight speed per rank.', max: 3, cost: 1, req: ['tough'], mods: { move: 0.08 }, x: 2, y: 1 },
       { id: 'focus', name: 'Deep Storm', desc: '+15 energy and +2 s Transformation per rank.', max: 3, cost: 1, req: [], mods: { energy: 15, form: 2 }, x: 0, y: 2 },
       { id: 'ult', name: 'Ragnarok+', desc: '+20% Ragnarok power (the blast and its field) and faster ultimate charge per rank.', max: 2, cost: 2, req: ['focus'], mods: { ult: 0.2, charge: 0.1 }, x: 1, y: 2 },
+      { id: 'surge', name: 'Storm Surge', desc: 'Energy comes back 12% faster per rank.', max: 3, cost: 1, req: ['ult'], mods: { regen: 0.12 }, x: 2, y: 2 }, // (0.27.4)
     ],
   },
   earthshatter: {
@@ -109,8 +110,9 @@ export const HEROES = {
       { id: 'tough', name: 'Bedrock', desc: '+8% maximum health per rank.', max: 3, cost: 1, req: [], mods: { hp: 0.08 }, x: 0, y: 1 },
       { id: 's3', name: 'Clap and Quake+', desc: '+15% Gamma Clap and Earthquake Charge damage per rank.', max: 3, cost: 1, req: ['tough'], mods: { s3: 0.15 }, x: 1, y: 1 },
       { id: 'move', name: 'Mighty Legs', desc: '+8% jump and leap power per rank.', max: 3, cost: 1, req: ['tough'], mods: { move: 0.08 }, x: 2, y: 1 },
-      { id: 'focus', name: 'Focus', desc: '+15 energy per rank.', max: 3, cost: 1, req: [], mods: { energy: 15 }, x: 0, y: 2 },
-      { id: 'ult', name: 'Gamma Overload+', desc: '+20% Gamma Overload slam power and faster ultimate charge per rank.', max: 2, cost: 2, req: ['focus'], mods: { ult: 0.2, charge: 0.1 }, x: 1, y: 2 },
+      { id: 'focus', name: 'Skyfall', desc: '+15 energy per rank. What a fall adds to the Earthquake is 25% bigger per rank.', max: 3, cost: 1, req: [], mods: { energy: 15, fall: 0.25 }, x: 0, y: 2 },
+      { id: 'ult', name: 'Gamma Overload+', desc: '+20% Gamma Overload slam power, +3 s of Overload, and faster ultimate charge per rank.', max: 2, cost: 2, req: ['focus'], mods: { ult: 0.2, charge: 0.1, overload: 3 }, x: 1, y: 2 },
+      { id: 'toss', name: 'Fastball', desc: 'Thrown cars and rubble hit 20% harder per rank.', max: 3, cost: 1, req: ['ult'], mods: { toss: 0.2 }, x: 2, y: 2 }, // (0.27.4)
     ],
   },
   bastion: {
@@ -133,8 +135,9 @@ export const HEROES = {
       { id: 'tough', name: 'Stalwart', desc: '+8% maximum health per rank.', max: 3, cost: 1, req: [], mods: { hp: 0.08 }, x: 0, y: 1 },
       { id: 's3', name: 'Iron Guard', desc: 'Shield Block uses 15% less energy per rank.', max: 3, cost: 1, req: ['tough'], mods: { s3: 0.15 }, x: 1, y: 1 },
       { id: 'move', name: 'Vaulter', desc: '+8% jump and vault power per rank.', max: 3, cost: 1, req: ['tough'], mods: { move: 0.08 }, x: 2, y: 1 },
-      { id: 'focus', name: 'Focus', desc: '+15 energy per rank.', max: 3, cost: 1, req: [], mods: { energy: 15 }, x: 0, y: 2 },
-      { id: 'ult', name: "God's Arsenal+", desc: "+20% God's Arsenal power (burst, Thunder Wave, Storm Breaker, bolts) and faster ultimate charge per rank.", max: 2, cost: 2, req: ['focus'], mods: { ult: 0.2, charge: 0.1 }, x: 1, y: 2 },
+      { id: 'focus', name: 'Storm Caller', desc: "+15 energy per rank. In God's Arsenal the storm reaches 4 m further and strikes 12% sooner per rank.", max: 3, cost: 1, req: [], mods: { energy: 15, storm: 1 }, x: 0, y: 2 },
+      { id: 'ult', name: "God's Arsenal+", desc: "+20% God's Arsenal power, +2 s of it, and faster ultimate charge per rank.", max: 2, cost: 2, req: ['focus'], mods: { ult: 0.2, charge: 0.1, arsenal: 2 }, x: 1, y: 2 },
+      { id: 'ricochet', name: 'Ricochet', desc: 'The thrown shield bounces to one more demon per rank.', max: 2, cost: 1, req: ['ult'], mods: { bounces: 1 }, x: 2, y: 2 }, // (0.27.4)
     ],
   },
   razorback: {
@@ -154,9 +157,10 @@ export const HEROES = {
       { id: 's2', name: 'Pounce+', desc: '+15% Predator Pounce damage per rank.', max: 3, cost: 1, req: ['pow'], mods: { s2: 0.15 }, x: 2, y: 0 },
       { id: 'tough', name: 'Thick Hide', desc: '+8% maximum health per rank.', max: 3, cost: 1, req: [], mods: { hp: 0.08 }, x: 0, y: 1 },
       { id: 's3', name: 'Rending+', desc: '+15% Rending Combo damage per rank.', max: 3, cost: 1, req: ['tough'], mods: { s3: 0.15 }, x: 1, y: 1 },
-      { id: 'move', name: 'Wild Climber', desc: '+8% climbing and jump power per rank.', max: 3, cost: 1, req: ['tough'], mods: { move: 0.08 }, x: 2, y: 1 },
+      { id: 'move', name: 'Long Leap', desc: '+8% climbing and jump power per rank. Predator Pounce reaches 4 m further and is ready 10% sooner per rank.', max: 3, cost: 1, req: ['tough'], mods: { move: 0.08, leap: 1 }, x: 2, y: 1 },
       { id: 'focus', name: 'Focus', desc: '+15 energy per rank.', max: 3, cost: 1, req: [], mods: { energy: 15 }, x: 0, y: 2 },
       { id: 'ult', name: 'Berserker+', desc: '+2 s Berserker Unleashed and faster ultimate charge per rank.', max: 2, cost: 2, req: ['focus'], mods: { frenzy: 2, charge: 0.1 }, x: 1, y: 2 },
+      { id: 'heal', name: 'Fast Healer', desc: 'Healing Factor gives back 25% more of the damage he deals per rank.', max: 3, cost: 1, req: ['ult'], mods: { heal: 0.25 }, x: 2, y: 2 }, // (0.27.4)
     ],
   },
   dealer: {
@@ -179,6 +183,9 @@ export const HEROES = {
       { id: 'tough', name: 'Poker Face', desc: '+8% maximum health per rank.', max: 3, cost: 1, req: [], mods: { hp: 0.08 }, x: 0, y: 1 },
       { id: 'focus', name: 'Deep Pockets', desc: '+15 energy per rank.', max: 3, cost: 1, req: ['tough'], mods: { energy: 15 }, x: 1, y: 1 },
       { id: 'ult', name: 'High Roller', desc: '+20% Royal Flush damage and faster ultimate charge per rank.', max: 2, cost: 2, req: ['focus'], mods: { ult: 0.2, charge: 0.1 }, x: 2, y: 1 },
+      { id: 'launch', name: 'Springboard', desc: 'Explosive Launch throws you 12% higher and further per rank.', max: 3, cost: 1, req: ['s1'], mods: { launch: 0.12 }, x: 0, y: 2 }, // (0.27.4)
+      { id: 'quick', name: 'Quick Hands', desc: 'Cards charge 12% faster per rank.', max: 3, cost: 1, req: ['s2'], mods: { quick: 0.12 }, x: 1, y: 2 },
+      { id: 'flush', name: 'Full House', desc: 'Royal Flush deals one more card per rank.', max: 2, cost: 2, req: ['ult'], mods: { flush: 1 }, x: 2, y: 2 },
     ],
   },
   redline: {

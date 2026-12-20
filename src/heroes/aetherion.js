@@ -15,7 +15,7 @@ import { Save } from '../core/save.js';
 import { strike } from './powers.js';
 
 const C = T.aetherion;
-const _fly = new THREE.Vector3();
+const _fly = new THREE.Vector3(), _fa = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _s = new THREE.Vector3(), _hf = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const RED = 0xff3b4e, GREY = 0x8a93a6;
 const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _o = new THREE.Vector3();
@@ -275,7 +275,11 @@ export class Aetherion extends Hero {
     // 0.27, real flight: with BOTH grips held (no triggers) you fly where you look: up, down, any way, building up to flySpeed. One grip still hovers in place
     // 0.27.3: the thumbsticks steer too. Left stick: forward and back along where you look, and sideways. Right stick up and down: climb and descend
     // (its left and right still turn you). Everything is one wanted velocity that the suit eases toward, so there are no jerks when inputs change
-    const I = g.input, L = I.left, R = I.right, D = g.rig.headDir, dz = (v) => (Math.abs(v) < C.stickDead ? 0 : (v - Math.sign(v) * C.stickDead) / (1 - C.stickDead));
+    // 0.27.4: the jets follow your HANDS, not your head. The way you fly is the way your hands point (the middle of the two when both are
+    // tracked), eased toward at flyTurn a second so a twitch of the wrist is not a jolt. Point both hands up to climb, down to dive, to a side to bank
+    const hl = g.rig.hands[0], hr = g.rig.hands[1]; _fa.set(0, 0, 0); if (hl.present) _fa.add(hl.dir); if (hr.present) _fa.add(hr.dir); if (_fa.lengthSq() < 0.09) _fa.copy(g.rig.headDir); _fa.normalize();
+    const aim = this.flyAim || (this.flyAim = _fa.clone()); aim.lerp(_fa, 1 - Math.exp(-C.flyTurn * h)).normalize();
+    const I = g.input, L = I.left, R = I.right, D = aim, dz = (v) => (Math.abs(v) < C.stickDead ? 0 : (v - Math.sign(v) * C.stickDead) / (1 - C.stickDead));
     const thr = L.gripHeld && R.gripHeld && !L.triggerHeld && !R.triggerHeld ? 1 : 0, want = _fly.set(0, 0, 0).addScaledVector(D, Math.max(-1, Math.min(1, thr + dz(L.sy || 0)))).addScaledVector(g.rig.headRight, dz(L.sx || 0) * 0.8); want.y += dz(R.sy || 0) * 0.8;
     const m = want.length(); if (m > 1) want.multiplyScalar(1 / m); this.thrusting = m > 0.05;
     if (this.thrusting) { const kf = 1 - Math.exp(-C.flyAccel * h); want.multiplyScalar(C.flySpeed); P.vel.x += (want.x - P.vel.x) * kf; P.vel.y += (want.y - P.vel.y) * kf; P.vel.z += (want.z - P.vel.z) * kf; this.flyT = (this.flyT || 0) + h; return; }

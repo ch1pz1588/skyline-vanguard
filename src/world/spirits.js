@@ -206,13 +206,17 @@ export class Spirits {
       if (o.pillar) { o.pillar.material.opacity = Math.min(0.16, 0.04 + d / 900); o.pillar.visible = d > 6; }
       if (!o.root.visible) continue;
       // the ghost of the hero inside, only when you are close enough to see it
-      if (d < GHOST_RANGE && !o.ghost) { o.ghost = ghostAvatar(o.id, o.hex, 2); o.ghost.body.setScale(0.66 * (o.id === 'earthshatter' ? 0.85 : 1)); o.ghost.group.position.y = -0.27; o.root.add(o.ghost.group); }
-      else if (d > GHOST_RANGE + 10 && o.ghost) { o.ghost.dispose(); o.ghost = null; }
+      // (0.27.4: the ghost is a whole hero model, about 15,000 triangles and a dozen draw calls. It used to be built for every spirit within 70 m,
+      // which on the headquarters roof was all of them at once: 75 draw calls and 100,000 triangles. Now: within 24 m out in the world, 7 m on the shelf)
+      const gr = o.state === 'socket' || o.state === 'back' ? 7 : 24;
+      if (d < gr && !o.ghost) { o.ghost = ghostAvatar(o.id, o.hex, 2); o.ghost.body.setScale(0.66 * (o.id === 'earthshatter' ? 0.85 : 1)); o.ghost.group.position.y = -0.27; o.root.add(o.ghost.group); }
+      else if (d > gr + 5 && o.ghost) { o.ghost.dispose(); o.ghost = null; }
       if (o.ghost) { o.ghost.group.rotation.y = o.t * 0.8; o.ghost.update(dt, { state: 'pose' }); }
       const big = o.state === 'world' || o.state === 'free' || o.state === 'follow';
       if (big && d < 80 && Math.random() < 0.25 * o.kNow) g.fx.sparkAt(o.pos.x + (Math.random() - 0.5) * 0.9 * o.kNow, o.pos.y - 0.4 * o.kNow, o.pos.z + (Math.random() - 0.5) * 0.9 * o.kNow, 0, 0.8 + Math.random(), 0, o.rar.rank >= 2 && Math.random() < 0.5 ? o.rar.color : o.hex, 0.05, 1.2, -0.2, 1);
       o.chimeT -= dt; const range = (HEROES[o.id].spirit.source === 'secret' && o.state === 'world') ? 14 : 28;
       if (big && d < range && o.chimeT <= 0) { o.chimeT = 2.6; g.sfx.play('spirit' + o.n, o.pos, Math.min(0.7, 0.25 + (range - d) / (range * 1.4))); }
+      if (d > 3 && _a.copy(o.pos).sub(head).dot(g.rig.headDir) < -0.3 * d) o.root.visible = false; // (0.27.4: not drawn while it is behind you; nothing in it is culled by the renderer)
     }
     // the inspect card: next to the spirit you're looking at closely, facing you
     const card = this.card; card.mesh.visible = !!inspect;

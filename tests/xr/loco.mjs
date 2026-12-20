@@ -15,7 +15,8 @@ async function sweep(a, b, n, extra = {}) {
   for (let i = 1; i <= n; i++) { const f = i / n; const lerp = (u, v) => u.map((x, k) => x + (v[k] - x) * f); await inj({ ...extra, p: lerp(a[1], b[1]) }, { ...extra, p: lerp(a[0], b[0]) }); await step(1); }
 }
 const H = (y, z = -0.3, dx = 0.25) => [[-dx, y, z], [dx, y, z]]; // both hands at room height y
-await ev(() => window.__SV.start('monkey', 'patrol')); await ev(() => { window.__SV.game.enemies.clear && window.__SV.game.enemies.clear(); }); await inj(); await step(3);
+// (0.27.4: roaming demons are kept out of this suite. They now have moves that shove you, a Shuffler's head-butt and a Gloomwing's dive, and this suite measures your own movement only.)
+await ev(() => window.__SV.start('monkey', 'patrol')); await ev(() => { const g = window.__SV.game; g.activities.ambT = 1e9; g.enemies.clear && g.enemies.clear(); }); await inj(); await step(3);
 // find an open street spot next to a tall building's east wall
 const spot = await ev(() => {
   const g = window.__SV.game, col = g.collision; for (const b of g.cityData.boxes) {

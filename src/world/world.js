@@ -15,7 +15,7 @@ import { CITY_ONLY } from '../config/tuning.js';
 import { clamp } from '../core/util.js';
 
 export const REGIONS = {
-  city: { name: 'Skyline City', sub: 'Sunny streets, rooftops and your headquarters', fog: 0xb4cde8, dens: 0.0017, day: 1, mood: 'city', foes: ['thug', 'drone', 'thug', 'drone', 'hexer', 'ram'], tint: null },
+  city: { name: 'Skyline City', sub: 'Sunny streets, rooftops and your headquarters', fog: 0xb4cde8, dens: 0.0017, day: 1, mood: 'city', foes: ['thug', 'drone', 'grub', 'grub', 'thug', 'drone', 'grub', 'hexer', 'ram'], tint: null },
   ruins: { name: 'The Shattered District', sub: 'What is left after the last battle', fog: 0xb0a292, dens: 0.0028, day: 0.7, mood: 'ruins', foes: ['brute', 'thug', 'ram'], tint: 0xc0a890, beacon: [-1000, 30] },
   forest: { name: 'Greenveil Forest', sub: 'Endless trees to climb', fog: 0x9cc3a4, dens: 0.0024, day: 0.95, mood: 'forest', foes: ['drone', 'thug'], tint: 0x9ad890, beacon: [-14, 1060] },
   volcano: { name: 'Mount Cinder', sub: 'Lava, ash and the old Foundry', fog: 0x8a5c4a, dens: 0.0026, day: 0.45, mood: 'volcano', foes: ['brute', 'drone'], tint: 0xff9a66, beacon: [800, 46] },

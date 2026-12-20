@@ -26,6 +26,7 @@ Up to about 4 players. More may connect, but nothing has been tuned or tried bey
 * Each player runs their own body and attacks.
 * **One player runs the enemies**: the squad leader in the open world, and whoever pressed DEPLOY in a mission (only the leader may).
   Everybody else is shown that player's enemies ten times a second.
+  (Fixed in 0.27.5: outside a mission, guests were discarding the leader's enemies, so only the leader saw the open world's demons.)
 * When you hit an enemy your game tells the host, and the host applies it. The host refuses reports that cannot be real
   (not a number, more than any hero can do, absurd knockback, endless stuns).
 * Enemy shots and shockwaves are announced to everyone; each player's own game decides whether THEY were hit.
@@ -37,7 +38,7 @@ There is no separate server, so this is as far as "server authority" goes: the h
 
 Your body, hands and fingers; your character; your shots; and, since 0.23, the rings, flashes, bursts, lightning and beams your
 hero makes (Gamma Clap waves, Ragnarok's blast, Thunder Wave, web lines, optic beams, claw marks...). Gamma Breaker is drawn
-bigger for everybody during Gamma Overload.
+bigger for everybody during Gamma Overload. Since 0.27.5 a car or a piece of rubble he is holding is drawn in his hand for everybody.
 
 Not sent: small sparks and smoke, Bastion's hammer and Razorback's glowing blades on the body other players see, Ragnarok's
 lingering field sparks, and floating damage numbers (each player sees numbers for their own hits only).

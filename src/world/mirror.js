@@ -48,7 +48,7 @@ export class Mirror {
     if (!show) { if (this.avatar) { this.avatar.group.visible = false; this.away = (this.away || 0) + dt; if (this.away > 20) this.drop(); } this.showing = false; return; } // (kept for a little while after you walk off, then let go)
     this.away = 0; const id = H.id, h = Save.hero(id), D = HEROES[id], pal = D.palettes[h.palette] || D.palettes[0], cos = Save.data.monkey, key = id + ':' + h.palette + ':' + (id === 'monkey' ? JSON.stringify(cos) : '');
     if (key !== this.key) { this.drop(); this.avatar = makeAvatar(id, pal, { cos }); this.key = key; this.root.add(this.avatar.group); }
-    const av = this.avatar; av.group.visible = true; this.showing = true;
+    const av = this.avatar; av.group.visible = true; this.showing = true; { const sz = rig.size || 1; if (av.body.scale !== sz) av.body.setScale(sz); } // (0.27.4: the size you really are: Gamma Breaker is 3, 4 in Overload)
     // pose it where you really are (the mirror transform must be off while its arms are solved), then flip it into the glass
     this.root.matrix.identity(); this.root.updateMatrixWorld(true);
     const l = rig.hands[0], r = rig.hands[1], yaw = Math.atan2(-rig.headDir.x, -rig.headDir.z), P = g.player;

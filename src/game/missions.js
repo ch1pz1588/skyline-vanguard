@@ -146,7 +146,7 @@ export class Missions {
     if (!E.arrived) { let d = 1e9; for (const h of this.heads()) d = Math.min(d, Math.hypot(h.x - L.x, h.z - L.z)); this.setObjective('Go to the demon nest', `${Math.round(d)} m away: follow the red beam`); if (d > 45) return; E.arrived = true; g.hud && g.hud.toast('DEFEAT THE DEMONS', 0xff5a4a, 1.4); g.sfx.play('alarm', null, 0.4); }
     const alive = this.aliveCount(), done = E.spawned - alive;
     // they come a handful at a time, never more than six at once, until the whole count has appeared
-    if (alive < 4 && E.spawned < E.total) { const n = Math.min(3, E.total - E.spawned); for (let i = 0; i < n; i++) { const k = E.spawned % 7 === 6 ? 'brute' : E.spawned % 14 === 3 ? 'ram' : E.spawned % 5 === 4 ? 'hexer' : E.spawned % 3 === 2 ? 'drone' : 'thug'; if (k === 'drone') this.spawnAir(L.x, L.z, 24); else this.spawnGround(k, L.x, L.z, 26); E.spawned++; } }
+    if (alive < 4 && E.spawned < E.total) { const n = Math.min(3, E.total - E.spawned); for (let i = 0; i < n; i++) { const k = E.spawned % 7 === 6 ? 'brute' : E.spawned % 14 === 3 ? 'ram' : E.spawned % 5 === 4 ? 'hexer' : E.spawned % 3 === 2 ? 'drone' : E.spawned % 4 === 1 ? 'grub' : 'thug'; if (k === 'drone') this.spawnAir(L.x, L.z, 24); else this.spawnGround(k, L.x, L.z, 26); E.spawned++; } }
     this.setObjective(`${this.active.name}: ${done} / ${E.total} defeated`, `${alive} in the fight`);
     if (E.spawned >= E.total && alive === 0 && this.state === 'running') this.complete();
   }

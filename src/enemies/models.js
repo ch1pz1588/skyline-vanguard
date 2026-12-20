@@ -254,6 +254,28 @@ const DESIGNS = {
       ...hornPair([[1.14, -1.16, -0.66], [1.15, -1.2, -0.76]], 0.045, 0xe0d2b4, { segs: 2, radial: 5 }),
     ],
   },
+  // SHUFFLER (0.27.4): the easy one. A small pot-bellied demon the colour of rust with a cream belly, two nubs for horns and big round yellow
+  // eyes, waddling on short legs. Origin = body centre (feet at y -0.78).
+  grub: {
+    vox: 0.045,
+    pal: { skin: { c: 0xb8703a, mottle: 0.2 }, belly: { c: 0xead2a0, mottle: 0.1 }, dark: { c: 0x3a2416 }, socket: { c: 0x2a1608, mottle: 0 }, grad: 0.3 },
+    prims: [
+      E([0, -0.08, 0.02], [0.36, 0.38, 0.34], 0, 'skin'),
+      E([0, -0.14, -0.2], [0.25, 0.27, 0.17], 0.1, 'belly'),
+      E([0, 0.36, -0.05], [0.27, 0.24, 0.26], 0.14, 'skin'),
+      E([0, 0.26, -0.26], [0.13, 0.07, 0.07], 0.06, 'belly'),
+      C([0.07, 0.42, -0.29], [0.16, 0.44, -0.26], 0.06, 0.055, 0.02, 'socket', { sub: true, mir: true }),
+      C([0.17, -0.4, 0.0], [0.2, -0.66, -0.02], 0.11, 0.1, 0.06, 'skin', { mir: true }),
+      E([0.2, -0.72, -0.08], [0.12, 0.06, 0.17], 0.04, 'dark', { mir: true }),
+      C([0.33, 0.04, 0.0], [0.43, -0.18, -0.08], 0.07, 0.06, 0.05, 'skin', { mir: true }),
+      C([0, -0.2, 0.34], [0, -0.1, 0.5], 0.07, 0.03, 0.05, 'skin'),
+    ],
+    parts: () => [
+      ...hornPair([[0.13, 0.55, -0.02], [0.18, 0.68, 0.0]], 0.05, 0x3a2416, { tip: 0xead2a0, segs: 3, radial: 6 }),
+      ...ballPair([0.115, 0.43, -0.275], [0.062, 0.066, 0.03], [0, 0, 0], 0xffe86a, 1),
+      ...ballPair([0.115, 0.43, -0.3], [0.022, 0.03, 0.012], [0, 0, 0], 0x1a1008, 0),
+    ],
+  },
   // RAMHORN (0.27): a low, four-legged battering ram of a demon: slate hide, a bone plate over its skull, two great curled horns and
   // bone plates down its back. Origin = body centre (feet at y -0.95). It is as long as a brute is tall.
   ram: {
@@ -396,6 +418,22 @@ const DESIGNS = {
 
 const cache = {};
 /** The enemy's geometry. lod: 0 = close up (detailed), 2 = a few steps away (about half the triangles), 1 = far (about a quarter). */
+/** 0.27.4: a civilian. A small chunky person in one piece (it waddles; nothing is jointed): shoes, trousers, a shirt, arms at the sides, a head
+ *  with hair, two dot eyes. Origin = the middle of the body; the feet are at y -0.85. Six looks (clothes, skin and hair), each built once. */
+export const CIV_LOOKS = 6;
+const civCache = {};
+export function civGeometry(i) {
+  if (civCache[i]) return civCache[i];
+  const shirt = [0xd94a4a, 0x3d7bd9, 0x4caf6a, 0xe8b23a, 0x9a5fd0, 0xe8e8ea][i % 6], legs = [0x2b3550, 0x3a3a3e, 0x5a4632, 0x2b3550, 0x3a3a3e, 0x7a5a3a][i % 6], skin = [0xf0c8a0, 0xc68e5e, 0x8a5a3a, 0xe8b890, 0xa87048, 0xf2d0b0][i % 6], hair = [0x2a1a10, 0x1a1a1a, 0x18120c, 0xd8b060, 0x6a4a2a, 0xa0a0a4][i % 6], parts = [];
+  const add = (q, c, x, y, z, sx = 1, sy = 1, sz = 1) => { q.scale(sx, sy, sz); q.translate(x, y, z); parts.push(paintGeo(q, c, 0)); };
+  for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.075, 0.07, 0.4, 8), legs, s * 0.095, -0.6, 0); add(new THREE.SphereGeometry(0.09, 8, 6), 0x1c1c20, s * 0.095, -0.81, -0.03, 1, 0.5, 1.5);
+    add(new THREE.CapsuleGeometry(0.055, 0.3, 3, 8), shirt, s * 0.255, -0.06, 0); add(new THREE.SphereGeometry(0.058, 8, 6), skin, s * 0.26, -0.29, 0);
+    add(new THREE.SphereGeometry(0.02, 6, 4), 0x16161a, s * 0.055, 0.4, -0.148); }
+  add(new THREE.CapsuleGeometry(0.2, 0.26, 4, 12), shirt, 0, -0.12, 0, 1, 1, 0.72); add(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 12), legs, 0, -0.39, 0, 1, 1, 0.74);
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.08, 8), skin, 0, 0.21, 0); add(new THREE.SphereGeometry(0.16, 14, 10), skin, 0, 0.38, 0);
+  add(new THREE.SphereGeometry(0.17, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), hair, 0, 0.385, 0.015);
+  return (civCache[i] = mergeGeometries(parts.map((q) => (q.index ? q.toNonIndexed() : q))));
+}
 export function geometryFor(kind, lod = 0) {
   const key = kind + ':' + lod; if (cache[key]) return cache[key];
   const D = DESIGNS[kind]; let g;

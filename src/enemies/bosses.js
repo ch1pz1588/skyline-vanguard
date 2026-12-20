@@ -26,12 +26,19 @@ class Boss extends Enemy {
   bossInit(S, name) { this.S = S; this.bossName = name; this.heavy = true; this.isBoss = true; this.phase = 1; this.body.scale.setScalar(S); this.barW = 3.2; this.unaware = false; this.aware = true; }
   stunFor(t) { super.stunFor(Math.min(t, 0.5)); }
   throwAt() {}
-  onHurt() { this.aware = true; if (this.phase === 1 && this.hp < this.maxHp * 0.5 && this.hp > 0) { this.phase = 2; this.g.sfx.play('roar', this.pos, 1, 0.7); this.g.fx.ring(_w.set(this.pos.x, this.pos.y - this.feetOff + 0.1, this.pos.z), UP, 0xffffff, 9, 0.6); } }
+  onHurt() { this.aware = true; if (this.phase === 1 && this.hp < this.maxHp * 0.5 && this.hp > 0) { this.phase = 2; this.enrage && this.enrage(); this.g.sfx.play('roar', this.pos, 1, 0.7); this.g.fx.ring(_w.set(this.pos.x, this.pos.y - this.feetOff + 0.1, this.pos.z), UP, 0xffffff, 9, 0.6); } }
   get fast() { return this.phase === 2 ? 1.33 : 1; }
+  /** 0.27.4: help arrives when a boss gets angry (only the game that runs the enemies calls this, so a squad gets one set). */
+  callHelp(kind, n, r) { if (this.mgr.auth === false) return; this.helpers = (this.helpers || 0) + n; for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, x = this.pos.x + Math.cos(a) * r, z = this.pos.z + Math.sin(a) * r, gy = this.g.collision.groundHeight(x, z, this.pos.y + 2, 0); this.mgr.spawn(kind, _w.set(x, (gy > -1e8 ? gy : this.pos.y) + (kind === 'drone' ? 6 : 0.9), z).clone(), this.level); } }
+  /** A warned blast under each player (and a few around the one it is fighting). */
+  /** n warned blasts: one under every player first (never fewer than that), the rest scattered round tg. */
+  rainOn(tg, n, r, dmg, warn, hex) { const col = this.g.collision, spots = this.mgr.targets.filter((t) => !t.dead).map((t) => [t.pos.x, t.pos.y, t.pos.z]), np = spots.length; while (spots.length < n) { const a = Math.random() * 6.283, q = rand(4, 10); spots.push([tg.pos.x + Math.cos(a) * q, tg.pos.y, tg.pos.z + Math.sin(a) * q]); }
+    spots.slice(0, Math.max(n, np, 1)).forEach((s, k) => { const gy = col.groundHeight(s[0], s[2], s[1] + 0.5, 0); this.mgr.blastLater(s[0], gy > -1e8 ? gy : s[1] - 1.4, s[2], r, dmg, warn + k * 0.22, 1.5, hex); }); }
 }
 
 const W_STATES = ['stalk', 'slamWind', 'quakeWind', 'quake', 'chargeWind', 'charge', 'recover'];
 export class Warlord extends Boss {
+  enrage() { this.callHelp('thug', 2, 7); }
   build() {
     this.bossInit(2.4, 'KRAGMAW THE WALL-BREAKER'); this.feetOff = 3.6; this.barY = 3.9; this.radius = 2.2; this.sph[0].r = 2.0; this.sph.push({ x: 0, y: 0, z: 0, r: 1.25, m: 1.25 }, { x: 0, y: 0, z: 0, r: 1.5, m: 1 }); this.nSph = 3;
     this.state = 'stalk'; this.stT = 0; this.cool = 2.5; this.dir = new THREE.Vector3(0, 0, -1); this.alt = false; this.qk = 0; this.slams = 0; this.quakes = 0; this.charges = 0; this.rams = 0; this.dazes = 0;
@@ -55,10 +62,13 @@ export class Warlord extends Boss {
     if (this.state === 'stalk') {
       if (tg) { this.faceYaw(to.x, to.z, 4, dt); if (d > 6) { wantX = to.x * C.speed * f; wantZ = to.z * C.speed * f; } this.cool -= dt;
         if (this.cool <= 0 && !tg.hidden) { this.dir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-          if (d < C.slamNear) this.go('slamWind', C.windup / f);
+          this.seq = ((this.seq || 0) + 1) % 3;
+          if (d < C.slamNear && Math.abs(tg.pos.y - this.pos.y) < 9) this.go('slamWind', C.windup / f);
+          else if (d < 75 && (this.seq === 2 || d >= 40 || Math.abs(tg.pos.y - this.pos.y) >= 9)) { // 0.27.4, Boulder Rain: nowhere is out of his reach now, not a rooftop, not the far end of the street
+            this.rains = (this.rains || 0) + 1; this.g.sfx.play('roar', this.pos, 1, 0.85); this.rainOn(tg, C.rainN + (this.phase === 2 ? 2 : 0), C.rainR, C.rainDmg * this.dmgMul, C.rainWarn / f, 0xffb060); this.state = 'recover'; this.stT = 1.5 / f; }
           else if (d < 40 && Math.abs(tg.pos.y - this.pos.y) < 9) { this.alt = !this.alt; this.dir.copy(to); this.yaw = Math.atan2(-to.x, -to.z); if (this.alt || !this.lineOfSight(tg.pos)) this.go('quakeWind', C.windup / f); else this.go('chargeWind', C.windup / f); } } }
     } else if (this.state === 'slamWind') {
-      if (this.stT <= 0) { this.slams++; this.feet(_w); this.mgr.shockwave(_w.x, _w.y, _w.z, C.slamR, C.slamDmg * this.dmgMul, 2); this.g.sfx.play('stomp', this.pos, 1.4, 0.6); this.go('recover', 1.3 / f); }
+      if (this.stT <= 0) { this.slams++; this.feet(_w); this.mgr.shockwave(_w.x, _w.y, _w.z, C.slamR, C.slamDmg * this.dmgMul, 2); this.g.sfx.play('stomp', this.pos, 1.4, 0.6); if (this.phase === 2) { this.afters = (this.afters || 0) + 1; this.mgr.blastLater(_w.x, _w.y, _w.z, C.afterR, C.afterDmg * this.dmgMul, 0.9, 1.6, 0xff8a4a); } this.go('recover', 1.3 / f); } // (0.27.4: angry, the slam has an aftershock that reaches further: keep going, or jump again)
     } else if (this.state === 'quakeWind') {
       if (this.stT <= 0) { this.qk = 0; this.go('quake', 0); }
     } else if (this.state === 'quake') {
@@ -87,12 +97,13 @@ export class Warlord extends Boss {
   }
 }
 
-const HEXB = 0x6ab8ff, PAT_HEX = [0x6ab8ff, 0xc08aff, 0xff7ad8];
+const HEXB = 0x6ab8ff, PAT_HEX = [0x6ab8ff, 0xc08aff, 0xff7ad8, 0x3affc8];
 export class Matron extends Boss {
+  enrage() { this.callHelp('drone', 3, 9); }
   build() {
     this.bossInit(2.2, 'THE HEX MATRON'); this.feetOff = 4.2; this.barY = 4.4; this.radius = 1.5; this.sph[0].r = 1.35; this.sph.push({ x: 0, y: 0, z: 0, r: 0.85, m: 1.4 }, { x: 0, y: 0, z: 0, r: 1.1, m: 1 }); this.nSph = 3;
     this.orbs = [0, 1, 2].map(() => { const m = new THREE.Mesh(ORB_GEO, new THREE.MeshBasicMaterial({ color: HEXB, fog: false })); this.group.add(m); return m; });
-    this.fireT = 2.5; this.tele = 0; this.pat = 2; this.blinkCd = 2; this.strafe = 1; this.strafeT = 2; this.tgi = 0; this.ring2 = 0; this.blinks = 0; this.casts = [0, 0, 0]; this.fired = 0;
+    this.fireT = 2.5; this.tele = 0; this.pat = 3; this.blinkCd = 2; this.strafe = 1; this.strafeT = 2; this.tgi = 0; this.ring2 = 0; this.blinks = 0; this.casts = [0, 0, 0, 0]; this.fired = 0;
   }
   updateSpheres() { const s = this.sph; s[0].x = this.pos.x; s[0].y = this.pos.y; s[0].z = this.pos.z; if (s[1]) { s[1].x = this.pos.x; s[1].y = this.pos.y + 2.3; s[1].z = this.pos.z; s[2].x = this.pos.x; s[2].y = this.pos.y - 1.8; s[2].z = this.pos.z; } }
   stepTo(x, z) { const feet = this.pos.y - this.feetOff; const gy = this.g.collision.groundHeight(x, z, feet + 1.5, 0); return feet - gy > 2 ? -1 : gy; }
@@ -112,7 +123,11 @@ export class Matron extends Boss {
   /** Fire the pattern that was being cast. */
   cast() {
     const g = this.g, C = this.cfg, live = this.mgr.targets.filter((t) => !t.dead), hex = PAT_HEX[this.pat], o = _w.set(this.pos.x - Math.sin(this.yaw) * 1.4, this.pos.y + 0.6, this.pos.z - Math.cos(this.yaw) * 1.4).clone(); if (!live.length) return;
-    this.casts[this.pat]++; g.sfx.play('shot', this.pos, 0.8, 0.5);
+    this.casts[this.pat] = (this.casts[this.pat] || 0) + 1; g.sfx.play('shot', this.pos, 0.8, 0.5);
+    if (this.pat === 3) { // 0.27.4, Runes: one under every player and a cross of four round the one she is fighting; they erupt one after another. Keep moving
+      const tg = live[this.tgi++ % live.length], col = g.collision; this.rainOn(tg, 1, C.runeR, C.runeDmg * this.dmgMul, C.runeWarn, hex);
+      [[1, 0], [-1, 0], [0, 1], [0, -1], ...(this.phase === 2 ? [[1, 1], [-1, -1], [1, -1], [-1, 1]] : [])].forEach((q, k) => { const x = tg.pos.x + q[0] * 5.5, z = tg.pos.z + q[1] * 5.5, gy = col.groundHeight(x, z, tg.pos.y + 0.5, 0); this.mgr.blastLater(x, gy > -1e8 ? gy : tg.pos.y - 1.4, z, C.runeR, C.runeDmg * this.dmgMul, C.runeWarn + 0.35 + k * 0.18, 1.2, hex); });
+      return; }
     if (this.pat === 0) { // Fan: at one player (the players in turn)
       const tg = live[this.tgi++ % live.length], aim = this.aimAt(tg, o, C.fanSpeed, 0.5).clone(), n = this.phase === 2 ? 7 : 5;
       for (let k = 0; k < n; k++) { const a = (k - (n - 1) / 2) * C.fanStep, c = Math.cos(a), s = Math.sin(a); this.shoot('ebolt', o.clone(), _v.set(aim.x * c + aim.z * s, aim.y, aim.z * c - aim.x * s).normalize().clone(), C.fanSpeed, C.fanDmg * this.dmgMul, { hex, life: 3.5 }); this.fired++; }
@@ -130,7 +145,7 @@ export class Matron extends Boss {
       wantX = (_v.x * fwd - _v.z * side) * sp; wantZ = (_v.z * fwd + _v.x * side) * sp;
       if (d < C.blinkAt && this.blinkCd <= 0 && this.tele <= 0) { this.blink(tg); return; }
       this.fireT -= dt;
-      if (this.tele <= 0 && this.fireT <= 0 && d < 80) { this.pat = (this.pat + 1) % 3; this.tele = C.cast; this.g.sfx.play('warn', this.pos, 0.4, 0.7); this.g.sfx.play('shriek', this.pos, 0.5, 0.45); }
+      if (this.tele <= 0 && this.fireT <= 0 && d < 80) { this.pat = (this.pat + 1) % 4; this.tele = C.cast; this.g.sfx.play('warn', this.pos, 0.4, 0.7); this.g.sfx.play('shriek', this.pos, 0.5, 0.45); }
       if (this.tele > 0) { this.tele -= dt; if (this.tele <= 0) { this.cast(); this.fireT = C.fire / f; } }
     } else this.tele = 0;
     const k = 1 - Math.exp(-5 * dt); this.vel.x += (wantX - this.vel.x) * k; this.vel.z += (wantZ - this.vel.z) * k;
