@@ -16,23 +16,20 @@ import { strike, glowMat } from './powers.js';
 import { ChargeReticle, FourCharge, handMotion } from './moves.js';
 import { HOLD } from './rig.js';
 import { clamp } from '../core/util.js';
+import { cardTexture } from './cardtex.js';
 
 const PINK = 0xff3fb4, HOTP = 0xffd6f0, UP = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _o = new THREE.Vector3();
 const C = {
-  staffLen: 1.9, staffSpeed: 2.2, staffDmg: 30, staffAgain: 0.4, blastR: 1.6, blastDmg: 10, stackMax: 5, stackDmg: 0.12, stackHold: 2.5, timeLo: 0.35, timeHi: 0.95, timedMul: 1.5, // Explosive Staff
+  // 0.27.3, Explosive Launch: an end of the staff driven into the ground at slamSpeed or faster goes off and throws you up at slamLaunch m/s
+  slamSpeed: 3, slamLaunch: 11.5, slamR: 3.5, slamDmg: 45, slamCd: 1.2,
+  staffLen: 2.15, staffSpeed: 2.2, staffDmg: 30, staffAgain: 0.4, blastR: 1.6, blastDmg: 10, stackMax: 5, stackDmg: 0.12, stackHold: 2.5, timeLo: 0.35, timeHi: 0.95, timedMul: 1.5, // Explosive Staff
   cardCharge: 1.4, cardMin: 18, cardMax: 72, cardR0: 1.4, cardR1: 4.2, cardSpeed: 38, cardCost: 6, cardCd: 0.25, flick: 2.2, // Kinetic Cards
   charge: 1.0, flushN: 9, flushStep: 0.085, flushDmg: 130, flushR: 5, pushSpeed: 1.5, // Royal Flush
 };
-let CARD_TEX = null;
-function cardTexture() {
-  if (CARD_TEX || typeof document === 'undefined') return CARD_TEX; const c = document.createElement('canvas'); c.width = 96; c.height = 144; const x = c.getContext('2d');
-  x.fillStyle = '#f6f1e6'; x.fillRect(0, 0, 96, 144); x.strokeStyle = '#c9a24a'; x.lineWidth = 6; x.strokeRect(5, 5, 86, 134); x.fillStyle = '#ff3fb4'; x.beginPath(); x.moveTo(48, 34); x.lineTo(76, 72); x.lineTo(48, 110); x.lineTo(20, 72); x.closePath(); x.fill();
-  CARD_TEX = new THREE.CanvasTexture(c); CARD_TEX.colorSpace = THREE.SRGBColorSpace; return CARD_TEX;
-}
 function buildStaff() {
   const g = new THREE.Group(), L = C.staffLen, cyl = (r, len, col, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: col })); m.position.z = z; g.add(m); return m; };
-  cyl(0.021, L, 0x17171b, 0); for (const s of [-1, 1]) { cyl(0.03, 0.16, 0xc9a24a, s * (L / 2 - 0.08)); cyl(0.026, 0.06, 0x7a1420, s * 0.24); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.047, 10, 8), glowMat(PINK, 0.9)); tip.position.z = s * L / 2; g.add(tip); }
+  cyl(0.024, L, 0x17171b, 0); for (const s of [-1, 1]) { cyl(0.034, 0.18, 0xc9a24a, s * (L / 2 - 0.09)); cyl(0.029, 0.07, 0x7a1420, s * 0.27); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), glowMat(PINK, 0.9)); tip.position.z = s * L / 2; g.add(tip); }
   g.name = 'staff'; return g;
 }
 
@@ -43,7 +40,7 @@ export class Dealer extends KitHero {
     // (0.27: a card can be charged in either hand, so there is one card to show in each)
     this.cardMeshes = [0, 1].map((i) => { const m = new THREE.Group(), face = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.093), new THREE.MeshBasicMaterial({ map: cardTexture(), side: THREE.DoubleSide })), glow = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), glowMat(PINK, 0.35)); m.add(face, glow); m.userData.glow = glow; m.position.set(i ? HOLD.x : -HOLD.x, HOLD.y - 0.075, 0.02); m.rotation.y = Math.PI / 2; m.visible = false; this.hands[i].mesh.add(m); return m; });
     this.held = [null, null]; this.cardCds = [0, 0];
-    this.four = new FourCharge(this, C.charge); this.reticle = null; this.m = {}; this.m2 = {}; this.hitAt = new Map(); this.stacks = 0; this.lastHit = -9; this.all4 = false;
+    this.four = new FourCharge(this, C.charge); this.reticle = null; this.m = {}; this.m2 = {}; this.hitAt = new Map(); this.tipPrev = [new THREE.Vector3(), new THREE.Vector3()]; this.tipUp = [true, true]; this.tipHas = false; this.slamCd = 0; this.slams = 0; this.stacks = 0; this.lastHit = -9; this.all4 = false;
     this.staffHits = 0; this.timedHits = 0; this.cards = 0; this.blasts = 0; this.flushes = 0; this.lastBlast = null; this.lastStaff = null;
   }
   get customUlt() { return true; } // Royal Flush is the all-four gesture (tick), not hold-Y
@@ -66,21 +63,39 @@ export class Dealer extends KitHero {
     super.tick(dt); const g = this.g, P = g.player;
     this.four.update(dt, true); this.all4 = this.four.held; if (this.all4 && this.four.armed) this.flushGesture();
     if (this.stacks && g.time - this.lastHit > C.stackHold) this.stacks = 0;
-    this.staffTick(); this.cardTick(0, dt); this.cardTick(1, dt);
+    this.staffTick(dt); this.cardTick(0, dt); this.cardTick(1, dt);
     if (this.reticle) this.reticle.update(this.all4, this.four.k, P.ult >= 100, this.four.armed);
   }
   // ---- Explosive Staff ---------------------------------------------------------------------------------------------
-  staffTick() {
-    const g = this.g, P = g.player, h = g.input.hands[1], w = g.rig.hands[1], on = w.present && h.gripHeld && !this.all4 && !P.dead && P.handFree(1); this.staff.visible = on; if (!on) return;
-    const m = handMotion(g, 1, this.m); if (m.sp < C.staffSpeed) return;
+  staffTick(dt = 1 / 72) {
+    const g = this.g, P = g.player, h = g.input.hands[1], w = g.rig.hands[1], on = w.present && h.gripHeld && !this.all4 && !P.dead && P.handFree(1); this.staff.visible = on; this.slamCd -= dt; if (!on) { this.tipHas = false; return; }
+    const m = handMotion(g, 1, this.m);
     const M = this.hands[1].mesh; this.hands[1].group.updateMatrixWorld(true); const a = _a.set(HOLD.x, HOLD.y, -C.staffLen / 2).applyMatrix4(M.matrixWorld), b = _b.set(HOLD.x, HOLD.y, C.staffLen / 2).applyMatrix4(M.matrixWorld);
+    // Explosive Launch: an end of the staff that comes DOWN onto a floor (the street, a roof, a car) fast enough. It must lift clear again before the
+    // next one, there is a cooldown, and a swing that has just hit an enemy does not count
+    for (let k = 0; k < 2; k++) {
+      const tip = k ? b : a, prev = this.tipPrev[k], gy = g.collision.groundHeight(tip.x, tip.z, tip.y + 0.6), up = tip.y - gy, vy = this.tipHas && dt > 1e-4 ? (prev.y - tip.y) / dt : 0; prev.copy(tip);
+      if (up > 0.3) this.tipUp[k] = true;
+      if (gy > -1e8 && up < 0.08 && vy >= C.slamSpeed && this.tipUp[k] && this.slamCd <= 0 && g.time - this.lastHit > 0.15) { this.tipUp[k] = false; this.groundSlam(new THREE.Vector3(tip.x, gy, tip.z), vy); }
+    }
+    this.tipHas = true; if (m.sp < C.staffSpeed) return;
     for (const e of g.enemies.list) {
       if (!e.alive || g.time - (this.hitAt.get(e) || -9) < C.staffAgain) continue;
       // the nearest point of the staff to the enemy
-      const ab = _c.copy(b).sub(a), t = clamp(_d.copy(e.pos).sub(a).dot(ab) / ab.lengthSq(), 0, 1), p = _o.copy(a).addScaledVector(ab, t); if (p.distanceTo(e.pos) > (e.radius || 0.6) + 0.22) continue;
+      const ab = _c.copy(b).sub(a), t = clamp(_d.copy(e.pos).sub(a).dot(ab) / ab.lengthSq(), 0, 1), p = _o.copy(a).addScaledVector(ab, t); if (p.distanceTo(e.pos) > (e.radius || 0.6) + 0.25) continue;
       this.hitAt.set(e, g.time); this.staffHit(e, p.clone(), m.sp, _d.copy(w.rel).normalize().clone());
     }
     if (this.hitAt.size > 40) for (const [e] of this.hitAt) if (!e.alive) this.hitAt.delete(e);
+  }
+  /** Explosive Launch (0.27.3): the end of the staff has been driven into the ground at p. A burst of kinetic energy out of the ground hurts and
+   *  throws back the demons within 3.5 m and throws Dealer straight up, always at the same speed (enough for about 6.5 m of height). */
+  groundSlam(p, vy) {
+    const g = this.g, P = g.player, E = el('force'), up = new THREE.Vector3(0, 1, 0); this.slamCd = C.slamCd; this.slams++; this.lastSlam = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), vy: +vy.toFixed(1) };
+    g.enemies.inRadius(p, C.slamR, (e, d) => { strike(this, e, C.slamDmg * this.pow({ slot: 1 }) * (1 - 0.5 * d / C.slamR), e.pos, E, { knock: _c.copy(e.pos).sub(p).setY(0).normalize().multiplyScalar(7).setY(5) }); });
+    g.fx.flash(p, HOTP, 3, 0.12); g.fx.flash(p, PINK, 5, 0.22); g.fx.ring(p, up, PINK, C.slamR, 0.4); g.fx.ring(p, up, 0xffffff, C.slamR * 0.55, 0.28); g.fx.burst(p, PINK, 22, 9, 0.08, 0.5); g.fx.debrisRing(p, 0x3a3a44, 10, 0.5, 6, 0, g.rig.head);
+    for (let i = 0; i < 6; i++) { const a2 = i / 6 * 6.283; g.fx.puff(p.x + Math.cos(a2) * 0.6, p.y + 0.2, p.z + Math.sin(a2) * 0.6, Math.cos(a2) * 2.5, 1.2, Math.sin(a2) * 2.5, 0xff8ad0, 0.8, 1.6, 2.2, 0.45); }
+    g.sfx.play('explosion', p, 0.9, 1.35); g.sfx.play('blast', p, 0.9, 0.7); g.input.pulse(1, 1, 160); g.input.pulse(0, 0.5, 90); P.shake = Math.max(P.shake, 0.45);
+    P.vel.y = C.slamLaunch; P.grounded = false; P.airTime = Math.max(P.airTime, 0.05);
   }
   staffHit(e, p, sp, dir) {
     // (one swing can pass through several enemies: they are all the same hit for the rhythm and for the explosive energy)
@@ -113,8 +128,8 @@ export class Dealer extends KitHero {
   }
   fireCard(o, dir, k, flush) {
     const g = this.g, dmg = (flush ? C.flushDmg : C.cardMin + (C.cardMax - C.cardMin) * k) * this.pow(flush ? this.ult : { slot: 2 }), R = flush ? C.flushR : C.cardR0 + (C.cardR1 - C.cardR0) * k;
-    g.projectiles.fire({ kind: 'pulse', pos: o, vel: _c.copy(dir).multiplyScalar(C.cardSpeed), dmg, life: 2.2, hex: flush ? 0xffe27a : PINK, knock: 3 + 5 * k, scale: flush ? 2.1 : 0.8 + k, tag: flush ? 'flush' : 'card', onHit: (e, p) => this.cardBlast(p.clone(), e, dmg, R, k) });
-    g.fx.flashBeam(o, _b.copy(o).addScaledVector(dir, 1.2 + k * 2), 0.012 + k * 0.012, PINK, 0.12);
+    g.projectiles.fire({ kind: 'card', pos: o, vel: _c.copy(dir).multiplyScalar(C.cardSpeed), dmg, life: 2.2, hex: flush ? 0xffe27a : k >= 0.98 ? 0xffb8e6 : PINK, knock: 3 + 5 * k, scale: flush ? 2.1 : 0.8 + k, tag: flush ? 'flush' : 'card', look: flush ? 2 : k >= 0.98 ? 1 : 0, onHit: (e, p) => this.cardBlast(p.clone(), e, dmg, R, k) });
+    g.fx.flashBeam(o, _b.copy(o).addScaledVector(dir, 1.2 + k * 2), 0.012 + k * 0.012, flush ? 0xffe27a : PINK, 0.12); g.fx.flash(o, flush ? 0xffe27a : PINK, 0.5 + k * 0.6, 0.08);
   }
   /** A card went off at p (on enemy e, or on a wall when e is null): the blast hits everyone else within R, less the further out they are. */
   cardBlast(p, e, dmg, R, k) {

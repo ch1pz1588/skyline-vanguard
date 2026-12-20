@@ -61,7 +61,7 @@ st.right.trigger = 0; await inj(); await step(70); const ha = await S(); const e
 await step(140); const hb = await S(); const ebb = await ev(() => window.__SV.game.player.energy);
 const hov = await ev(() => window.__SV.game.hero.hovering);
 check('holding Grip in the air after the boost hovers: your height holds', hov && Math.abs(hb.pos[1] - ha.pos[1]) < 0.6 && Math.abs(hb.vel[1]) < 1, JSON.stringify({ y1: ha.pos[1], y2: hb.pos[1], vy: hb.vel[1] }));
-check('hovering drains the energy bar', ebb < ea - 30, `${Math.round(ea)} -> ${Math.round(ebb)}`);
+check('hovering drains the energy bar (more slowly since 0.27.3)', ebb < ea - 12, `${Math.round(ea)} -> ${Math.round(ebb)}`);
 await shot('aetherion-hover');
 st.right.grip = 0; await inj(); await step(60); s = await S(); check('letting go of the grip drops you', s.vel[1] < -3, JSON.stringify(s.vel));
 // energy refills in the air after a pause, and fast on the ground

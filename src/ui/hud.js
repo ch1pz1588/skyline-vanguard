@@ -73,7 +73,7 @@ export class Hud {
     else if (g.arena && g.arena.banner()) { const B = g.arena.banner(); k = 'a' + B.title + (B.sub || ''); }
     else if (M && M.active && M.state !== 'idle') { const t = this.objectivePos(); k = 'm' + M.objective + (M.sub || '') + (t ? brg(t) : ''); }
     else if (g.world) { const wp = g.waypoint; k = 'w' + g.world.region + (wp ? wp.name + brg(wp) : (g.activityHint || '')); } else k = '';
-    const boss = M && M.boss && M.boss.alive ? M.boss : (g.enemies.list.find((e) => e.kind === 'titan' && e.alive) || null); if (boss) k += '|B' + Math.round(boss.hp / boss.maxHp * 150) + boss.phase + (boss.invulnerable ? 's' : '');
+    const boss = M && M.boss && M.boss.alive ? M.boss : (g.enemies.list.find((e) => (e.kind === 'titan' || e.isBoss) && e.alive) || null); if (boss) k += '|B' + Math.round(boss.hp / boss.maxHp * 150) + boss.phase + (boss.invulnerable ? 's' : '');
     for (const t of this.toasts) k += '|' + t.text + (t.t < 0.4 ? Math.floor(t.t * 12) : '');
     if (this.message) k += '|' + this.message;
     if ((this.hurtT > 0 || this.threatT > 0) && this.hurtDir) k += '|h' + brg(this.hurtDir).split(':')[0] + Math.floor(Math.max(this.hurtT, this.threatT) * 8) + (this.hurtT > 0 ? 'r' : 'g');
@@ -128,8 +128,8 @@ export class Hud {
       if (wp) { const dx = wp.x - g.rig.head.x, dz = wp.z - g.rig.head.z, dist = Math.hypot(dx, dz), rel = Math.atan2(dx, dz) - Math.atan2(g.rig.headDir.x, g.rig.headDir.z); const cx = W - 140, cy = 52; c.save(); c.translate(cx, cy); c.rotate(rel); c.fillStyle = THEME.gold; c.beginPath(); c.moveTo(0, -36); c.lineTo(24, 26); c.lineTo(0, 12); c.lineTo(-24, 26); c.closePath(); c.fill(); c.restore(); p.text(`${Math.round(dist)} m`, W - 40, 92, { size: 30, color: THEME.gold, align: 'right' }); }
     }
     // boss bar
-    const boss = M && M.boss && M.boss.alive ? M.boss : (g.enemies.list.find((e) => e.kind === 'titan' && e.alive) || null);
-    if (boss) { const y = 168; p.rect(40, y, W - 80, 54, 'rgba(8,12,28,0.7)', 18); p.bar(52, y + 10, W - 104, 34, boss.hp / boss.maxHp, boss.invulnerable ? '#4ea3ff' : '#ff5a4a'); p.text(`FOUNDRY TITAN  -  PHASE ${boss.phase}${boss.invulnerable ? '  (SHIELDED)' : ''}`, W / 2, y + 28, { size: 34, align: 'center', weight: 700 }); }
+    const boss = M && M.boss && M.boss.alive ? M.boss : (g.enemies.list.find((e) => (e.kind === 'titan' || e.isBoss) && e.alive) || null);
+    if (boss) { const y = 168; p.rect(40, y, W - 80, 54, 'rgba(8,12,28,0.7)', 18); p.bar(52, y + 10, W - 104, 34, boss.hp / boss.maxHp, boss.invulnerable ? '#4ea3ff' : boss.kind === 'matron' ? '#8a7aff' : boss.kind === 'warlord' ? '#ff8a2a' : '#ff5a4a'); p.text(boss.bossName ? `${boss.bossName}${boss.phase === 2 ? '  -  ENRAGED' : ''}` : `FOUNDRY TITAN  -  PHASE ${boss.phase}${boss.invulnerable ? '  (SHIELDED)' : ''}`, W / 2, y + 28, { size: 34, align: 'center', weight: 700 }); }
     // toasts
     let y = boss ? 244 : 180; for (const t of this.toasts) { const a = clamp(Math.min(t.t, 0.4) / 0.4, 0, 1); c.globalAlpha = a; p.text(t.text, W / 2, y + 22, { size: 54, color: hex(t.color), align: 'center', weight: 700, maxW: W - 60 }); y += 60; c.globalAlpha = 1; }
     if (this.message) p.text(this.message, W / 2, 300, { size: 64, align: 'center', color: THEME.bad, weight: 700 });

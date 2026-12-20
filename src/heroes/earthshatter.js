@@ -38,8 +38,10 @@ export class Earthshatter extends KitHero {
   get customUlt() { return true; } // Worldbreaker is the all-four gesture (tick), not hold-Y
   get ultHint() { return 'all 4, fists together, slam'; }
   /** 0.27: he is a size bigger than every other hero (hands, arms, the body other players see, and the spheres enemy shots are tested
-   *  against), and bigger again while Gamma Overload runs. He is back to his usual size the moment it ends. */
-  bodySize() { return this.overloadT > 0 ? 1.6 : 1.2; }
+   *  against), and bigger again while Gamma Overload runs. He is back to his usual size the moment it ends.
+   *  0.27.3: three times the size of every other hero (it was 1.2), and four times in Overload (the same step up as before: a third bigger). This one
+   *  number drives everything: the player's own tracked body (game.js sizeTick), his hands and arms, his hit spheres and what others see. */
+  bodySize() { return this.overloadT > 0 ? 4 : 3; }
   enter() { super.enter(); if (!this.reticle) this.reticle = new ChargeReticle(this.g, this.pal.glow); }
   exit() { super.exit(); if (this.reticle) { this.reticle.dispose(); this.reticle = null; } }
   /** The rage meter (always on his display), with the seconds of Gamma Overload left in front of it while that runs. */
@@ -84,7 +86,7 @@ export class Earthshatter extends KitHero {
   clapGesture() {
     const g = this.g, P = g.player, inp = g.input, L = g.rig.hands[0], R = g.rig.hands[1]; this.closing = false;
     if (!L.present || !R.present || P.dead || !inp.hands[0].triggerHeld || !inp.hands[1].triggerHeld || inp.hands[0].gripHeld || inp.hands[1].gripHeld) { this.clapArmed = false; return; }
-    const d = L.pos.distanceTo(R.pos), close = _a.copy(R.rel).sub(L.rel).dot(_c.copy(L.pos).sub(R.pos).normalize()); // (close: how fast the hands are coming together)
+    const sz = g.rig.size || 1, d = L.pos.distanceTo(R.pos) / sz, close = _a.copy(R.rel).sub(L.rel).dot(_c.copy(L.pos).sub(R.pos).normalize()) / sz; // (close: how fast the hands are coming together)
     if (d > C.clapApart) this.clapArmed = true;
     this.closing = this.clapArmed && close > 0.8 && d < 0.6; // (a clap in the making: the punch check stands down)
     if (this.clapArmed && d < C.clapDist && close > C.clapSpeed && this.clapCd <= 0 && P.energy >= C.clapCost) this.gammaClap();
@@ -127,7 +129,7 @@ export class Earthshatter extends KitHero {
     const g = this.g, P = g.player, rig = g.rig, L = rig.hands[0], R = rig.hands[1]; if (!L.present || !R.present) return;
     if (L.pos.y > rig.head.y + C.raised && R.pos.y > rig.head.y + C.raised) this.raised = true;
     if (!(-L.rel.y > C.slamSpeed && -R.rel.y > C.slamSpeed)) return; // both fists coming down hard
-    if (this.four.armed && L.pos.distanceTo(R.pos) < C.together) { this.worldbreaker(); return; }
+    if (this.four.armed && L.pos.distanceTo(R.pos) / (g.rig.size || 1) < C.together) { this.worldbreaker(); return; }
     if (this.raised && this.quakeCd <= 0 && P.energy >= C.quakeCost) this.earthquake(this.four.k);
   }
   earthquake(k) {

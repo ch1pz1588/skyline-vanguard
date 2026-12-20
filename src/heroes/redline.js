@@ -119,6 +119,11 @@ export class Redline extends Hero {
       const m = Math.asin(Math.min(1, s.r / dist)) / RAD; inside = Math.abs(Math.atan2(r, f)) / RAD <= haz + m && Math.abs(Math.atan2(u, Math.hypot(f, r))) / RAD <= hel + m; }
     return inside && this.g.collision.clear(h.x, h.y, h.z, e.pos.x, e.pos.y, e.pos.z);
   }
+  /** Is any part of enemy e inside the beam: within r of the line from h along d, up to len (where the beam stops on a wall)? */
+  inBeam(e, h, d, len, r) {
+    for (let k = 0; k < e.nSph; k++) { const s = e.sph[k]; _a.set(s.x - h.x, s.y - h.y, s.z - h.z); const t = Math.min(len, Math.max(0, _a.dot(d))); if (_a.addScaledVector(d, -t).length() <= r + s.r) return true; }
+    return false;
+  }
   /** One Energy Burst from hand i's pull: a fast bolt from the plate to the point you are looking at (bending onto an enemy just beside it when aim assist is on). */
   fireBurst(i) {
     const g = this.g, A = this.aimGaze(C.burstRange), glow = this.pal.glow; _d.copy(A.p).sub(A.o);
@@ -154,8 +159,11 @@ export class Redline extends Hero {
     const haz = big ? C.fovAz : C.boxAz, hel = big ? C.fovEl : C.boxEl, o2 = _b.copy(from);
     // 0.20, Optic Overload: the longer an enemy stays in the big beam the harder it burns (from ultFrom of the base damage up to ultRampMax over about 4 s), and it is shoved back hard. Leaving the beam resets it
     const X = this.expo || (this.expo = new Map()), seen = this.expoSeen = (this.expoSeen || 0) + 1;
-    for (const e of g.enemies.list) { if (!e.alive || !this.inView(e, haz, hel, range)) continue; let k = 1; if (big) { const x = X.get(e), t = x && x.seen === seen - 1 ? x.t + C.beamTick : 0; X.set(e, { t, seen }); k = Math.min(C.ultRampMax, C.ultFrom + C.ultRamp * t); this.rampK = k; }
-      if (strike(this, e, dmg * k, e.pos, null, { knock: big ? _c.copy(d).multiplyScalar(C.ultKnock).setY(Math.max(d.y * C.ultKnock, 1.5)) : null }) > 0) { n++; this.burned = (this.burned || 0) + 1; if (!big) fx.flashBeam(o2, e.pos, 0.035, HOT, 0.1); fx.flash(e.pos, glow, big ? 1.5 : 0.7, 0.1); } }
+    // (0.27.3: the Continuous Beam is ONE laser. It burns what is actually inside the beam, along the line you are looking down, and nothing else:
+    // before, everything inside the display's box burned and a thin extra laser was drawn out to each of them, which looked like several lasers locking on)
+    const hitR = Math.max(C.beamHitR || 0.32, width * 0.5);
+    for (const e of g.enemies.list) { if (!e.alive || !(big ? this.inView(e, haz, hel, range) : this.inBeam(e, h, d, len, hitR))) continue; let k = 1; if (big) { const x = X.get(e), t = x && x.seen === seen - 1 ? x.t + C.beamTick : 0; X.set(e, { t, seen }); k = Math.min(C.ultRampMax, C.ultFrom + C.ultRamp * t); this.rampK = k; }
+      if (strike(this, e, dmg * k, e.pos, null, { knock: big ? _c.copy(d).multiplyScalar(C.ultKnock).setY(Math.max(d.y * C.ultKnock, 1.5)) : null }) > 0) { n++; this.burned = (this.burned || 0) + 1; fx.flash(e.pos, glow, big ? 1.5 : 0.7, 0.1); } }
     if (n && !big) g.sfx.play('hit', A.p, 0.25, 1.6);
   }
   stopBeam() { if (this.beam) { this.beam.release(); this.core.release(); this.beam = this.core = null; } }

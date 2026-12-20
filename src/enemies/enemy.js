@@ -13,9 +13,9 @@ import { blobShadows } from '../world/blob.js';
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _push = { x: 0, y: 0, z: 0 };
 const WHITE = new THREE.Color(0xffffff);
 const STATUS_KEYS = ['slow', 'burn', 'poison', 'mark', 'weak', 'fear', 'lift', 'freeze', 'shock'];
-export const KIND_ORDER = ['drone', 'thug', 'brute', 'titan', 'dummy', 'ram', 'hexer']; // (network ids: only ever append)
+export const KIND_ORDER = ['drone', 'thug', 'brute', 'titan', 'dummy', 'ram', 'hexer', 'warlord', 'matron']; // (network ids: only ever append)
 /** What players call each kind. */
-export const KIND_NAMES = { drone: 'Gloomwing', thug: 'Imp', brute: 'Brute', ram: 'Ramhorn', hexer: 'Hexer', titan: 'Foundry Titan', dummy: 'Training Dummy', crystal: 'Chip Crystal' };
+export const KIND_NAMES = { drone: 'Gloomwing', thug: 'Imp', brute: 'Brute', ram: 'Ramhorn', hexer: 'Hexer', warlord: 'Kragmaw', matron: 'Hex Matron', titan: 'Foundry Titan', dummy: 'Training Dummy', crystal: 'Chip Crystal' };
 const LOD_NEAR = 4.5, LOD_FAR = 17, DIE_TIME = 0.26; // metres: the full mesh only within arm's reach, half the triangles out to LOD_FAR, a quarter beyond
 const EYE_GEO = new THREE.SphereGeometry(0.15, 14, 10), PUPIL_MAT = new THREE.MeshBasicMaterial({ color: 0x120004, fog: false });
 const BAR_BG = new THREE.SpriteMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthTest: false, fog: false });
@@ -23,7 +23,7 @@ const BAR_BG = new THREE.SpriteMaterial({ color: 0x000000, transparent: true, op
 export class Enemy {
   constructor(mgr, kind, id, level, pos, o = {}) {
     this.mgr = mgr; this.g = mgr.g; this.kind = kind; this.id = id; this.level = level; this.cfg = T.enemy[kind];
-    const C = this.cfg; this.maxHp = this.hp = C.hp * (kind === 'titan' ? T.enemy.bossHpMul : T.enemy.hpMul) * (1 + T.enemy.levelScale * (level - 1)); this.dmgMul = 1 + T.enemy.dmgScale * (level - 1);
+    const C = this.cfg; this.maxHp = this.hp = C.hp * (kind === 'titan' || C.boss ? T.enemy.bossHpMul : T.enemy.hpMul) * (1 + T.enemy.levelScale * (level - 1)); this.dmgMul = 1 + T.enemy.dmgScale * (level - 1);
     // (0.19: every enemy has more health: hpMul. 0.22: the note above sat in the middle of this line from 0.19 to 0.21 and cut off dmgMul, so every enemy hit did NaN damage)
     this.radius = C.radius; this.pos = pos.clone(); this.vel = new THREE.Vector3(); this.alive = true; this.stun = 0; this.t = Math.random() * 10; this.yaw = 0;
     this.ballistic = false; this.impactDmg = 0; this.hurtFlash = 0; this.heavy = false; this.invulnerable = false; this.aware = false; this.unaware = true; this.shownBar = 0;
@@ -115,7 +115,7 @@ export class Enemy {
   throwAt(v, dmg) { if (!this.mgr.auth) { this.mgr.net && this.mgr.net.sendThrow(this.id, v, dmg); return; } this.vel.copy(v); this.ballistic = true; this.impactDmg = dmg; this.stun = Math.max(this.stun, 0.5); this.thrownT = 0; }
   die(o = {}) {
     if (!this.alive) return; this.alive = false; const g = this.g;
-    const big = this.kind === 'brute' ? 2.2 : this.kind === 'ram' ? 1.9 : this.kind === 'titan' ? 7 : 1; g.fx.demonPop(this.pos, big, this.kind === 'drone' ? 0xff3a6a : this.kind === 'thug' ? 0xb060ff : this.kind === 'hexer' ? 0x3affc8 : this.kind === 'ram' ? 0xc8d0e8 : 0xff6a2a);
+    const big = this.kind === 'brute' ? 2.2 : this.kind === 'ram' ? 1.9 : this.kind === 'titan' ? 7 : this.isBoss ? 4.5 : 1; g.fx.demonPop(this.pos, big, this.kind === 'drone' ? 0xff3a6a : this.kind === 'thug' ? 0xb060ff : this.kind === 'hexer' ? 0x3affc8 : this.kind === 'ram' ? 0xc8d0e8 : 0xff6a2a);
     g.sfx.play('pop', this.pos, this.kind === 'drone' ? 0.7 : 0.9, this.kind === 'brute' ? 0.7 : this.kind === 'drone' ? 1.2 : 1);
     this.bar.visible = this.barFill.visible = false; this.dieT = 0; if (g.comic && this.pos.distanceTo(g.rig.head) < 30) g.comic.ko(this);
     if (!o.remote) this.mgr.onKill && this.mgr.onKill(this, o); // remote = the host told us it died: rewards come with its kill message

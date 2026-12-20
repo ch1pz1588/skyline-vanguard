@@ -19,11 +19,11 @@ const line = (a, b, n) => Array.from({ length: n + 1 }, (_, k) => a.map((v, j) =
 
 // ================================================================= EARTHSHATTER
 await hero('earthshatter');
-let n = await foes([['thug', 0.25, -3.2]]); let h0 = await hp();
+let n = await foes([['thug', 0.75, -5.4]]); let h0 = await hp(); // (0.27.3: he is three times the size, so his fist is 2.25 m out: the enemy stands 3 m beyond it)
 await sweep('r', line([0.25, 1.3, -0.15], [0.25, 1.3, -0.75], 6)); await step(6); const noTrig = await hp();
 await inj({ trigger: 1, p: [0.25, 1.3, -0.15] }); await step(30); await sweep('r', line([0.25, 1.3, -0.15], [0.25, 1.3, -0.75], 6), { trigger: 1 }); await step(6); let h1 = await hp();
 let q = await H(() => ({ punches: window.__SV.game.hero.punches, rage: +(window.__SV.game.hero.pstate.rage || 0).toFixed(1) }));
-check('Earthshatter: a punch with the trigger held is a Seismic Punch: its shockwave hits an enemy 3 m away (a plain punch does not)', n === 1 && noTrig === h0 && h1 < h0 - 10 && q.punches === 1, JSON.stringify({ h0, noTrig, h1, q }));
+check('Earthshatter: a punch with the trigger held is a Seismic Punch: its shockwave hits an enemy 3 m beyond his fist (a plain punch does not)', n === 1 && noTrig === h0 && h1 < h0 - 10 && q.punches === 1, JSON.stringify({ h0, noTrig, h1, q }));
 check('Earthshatter: dealing damage builds Rage', q.rage > 0, JSON.stringify(q));
 await inj(); await step(20); await ground(); await step(5);
 n = await foes([['thug', 2, -1.5], ['thug', -2, -2]]); h0 = await hp();

@@ -88,7 +88,12 @@ export class Missions {
   }
   hostageGroupClear() { for (const h of this.hostages) this.group.remove(h.m); this.hostages = []; }
   startBoss() {
-    const g = this.g, W = g.world, far = !!(W && W.foundry), F = far ? W.foundry : LANDMARKS.foundry, y = far ? F.y : Math.max(0, g.collision.groundHeight(F.x, F.z, 1e4)); this.loc = { x: F.x, y, z: F.z }; this.beacon(F.x, F.z, y, 0xff7a2f); this.setObjective('Defeat the Foundry Titan', far ? 'Inside the Foundry on Mount Cinder' : 'At Foundry Plaza'); // (city only, 0.17: the Titan wakes at Foundry Plaza in the city)
+    const g = this.g, m = this.active;
+    if (m.boss) { // 0.27.3: a boss quest in the city: one boss, at the quest's site (never a second one while it is alive)
+      const [x, z] = m.site || m.at, gy = Math.max(0, g.collision.groundHeight(x, z, 60)); this.loc = { x, y: gy, z }; this.beacon(x, z, gy, 0xff7a2f); this.setObjective(`Defeat ${m.bossName}`, 'Follow the beam');
+      if (!this.boss || !this.boss.alive) this.boss = g.enemies.spawn(m.boss, _v.set(x, gy + (m.boss === 'matron' ? 4.2 : 3.6), z).clone(), clamp(this.level, 1, 30)); return;
+    }
+    const W = g.world, far = !!(W && W.foundry), F = far ? W.foundry : LANDMARKS.foundry, y = far ? F.y : Math.max(0, g.collision.groundHeight(F.x, F.z, 1e4)); this.loc = { x: F.x, y, z: F.z }; this.beacon(F.x, F.z, y, 0xff7a2f); this.setObjective('Defeat the Foundry Titan', far ? 'Inside the Foundry on Mount Cinder' : 'At Foundry Plaza'); // (city only, 0.17: the Titan wakes at Foundry Plaza in the city)
     this.boss = g.enemies.spawn('titan', _v.set(F.x + 8, y + 8, F.z).clone(), clamp(this.level, 1, 30)); if (this.boss) this.boss.yaw = Math.PI / 2;
   }
 
@@ -189,7 +194,7 @@ export class Missions {
     if (freed >= 3) this.complete();
   }
   updateBoss(dt) {
-    const b = this.boss; if (b && b.alive) { this.setObjective('Defeat the Foundry Titan', `Phase ${b.phase}`); } else if (this.boss && !this.boss.alive && this.state === 'running') { /* handled in onKill */ }
+    const b = this.boss; if (b && b.alive) { this.setObjective(this.active.boss ? `Defeat ${this.active.bossName}` : 'Defeat the Foundry Titan', this.active.boss ? `${Math.ceil(b.hp / b.maxHp * 100)}% health left${b.phase === 2 ? '  -  ENRAGED' : ''}` : `Phase ${b.phase}`); } else if (this.boss && !this.boss.alive && this.state === 'running') { /* handled in onKill */ }
   }
   // ---- open-world activity kinds ----
   /** A course of glowing rings to fly, swing or climb through in order before the clock runs out. */
@@ -282,8 +287,8 @@ export class Missions {
   }
   onKill(e) {
     this.kills++; const g = this.g; g.spirits && g.spirits.onEnemyDown(e); // wild spirits, and the boss's spirit
-    if (this.active && this.active.kind === 'boss' && e.kind === 'titan') { setTimeout(() => this.complete(true), 2600); this.state = 'ending'; }
-    if (e.kind !== 'titan' && g.player && Math.random() < 0.12) { g.player.heal(g.player.maxHp * 0.12); g.fx.number(e.pos.clone().setY(e.pos.y + 1.8), '+HP', 0x7dffa0, 0.3); }
+    if (this.active && this.active.kind === 'boss' && (e.kind === 'titan' || e === this.boss || e.kind === this.active.boss)) { setTimeout(() => this.complete(true), 2600); this.state = 'ending'; }
+    if (e.kind !== 'titan' && !e.isBoss && g.player && Math.random() < 0.12) { g.player.heal(g.player.maxHp * 0.12); g.fx.number(e.pos.clone().setY(e.pos.y + 1.8), '+HP', 0x7dffa0, 0.3); }
   }
   /** Knocked out: back on your feet at the nearest beacon you have found. Solo, a boss fight, race, hunt or vault breach fails. */
   onPlayerDown() {

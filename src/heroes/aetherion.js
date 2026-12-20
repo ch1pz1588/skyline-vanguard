@@ -15,6 +15,7 @@ import { Save } from '../core/save.js';
 import { strike } from './powers.js';
 
 const C = T.aetherion;
+const _fly = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _s = new THREE.Vector3(), _hf = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const RED = 0xff3b4e, GREY = 0x8a93a6;
 const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _o = new THREE.Vector3();
@@ -119,7 +120,7 @@ export class Aetherion extends Hero {
     if (this.depleted && P.energy >= C.hoverRestart) this.depleted = false;
     const wantHover = this.airBoost && !onGround && this.barrageT <= 0 && ((L.gripHeld && free(0)) || (R.gripHeld && free(1)));
     const wasHover = this.hovering; this.hovering = wantHover && !this.depleted && P.energy > 0.5 && !P.dead;
-    if (this.hovering) { P.energy = Math.max(0, P.energy - C.hoverCost * (1 - Math.min(0.6, this.mod('hoverEff'))) * dt); this.hoverIdle = 0; if (P.energy <= 0.5) { this.depleted = true; this.hovering = false; g.hud && g.hud.toast('HOVER ENERGY EMPTY', 0xff6b6b, 1); g.sfx.play('deny', null, 0.4); } }
+    if (this.hovering) { P.energy = Math.max(0, P.energy - (this.thrusting ? C.flyCost : C.hoverCost) * (1 - Math.min(0.6, this.mod('hoverEff'))) * dt); this.hoverIdle = 0; if (P.energy <= 0.5) { this.depleted = true; this.hovering = false; g.hud && g.hud.toast('HOVER ENERGY EMPTY', 0xff6b6b, 1); g.sfx.play('deny', null, 0.4); } }
     else this.hoverIdle += dt;
     if (wantHover && this.depleted && !wasHover && this._emptyNag !== Math.floor(g.time)) this._emptyNag = Math.floor(g.time);
     this.flying = this.hovering || this.thrustT > 0 || this.barrageT > 0;
@@ -272,9 +273,15 @@ export class Aetherion extends Hero {
     if (!this.hovering) return;
     P.gravityScale = 0; P.walkEnabled = false; P.maxSpeed = 60;
     // 0.27, real flight: with BOTH grips held (no triggers) you fly where you look: up, down, any way, building up to flySpeed. One grip still hovers in place
-    const I = g.input; if (I.left.gripHeld && I.right.gripHeld && !I.left.triggerHeld && !I.right.triggerHeld) { const kf = 1 - Math.exp(-C.flyAccel * h), D = g.rig.headDir; P.vel.x += (D.x * C.flySpeed - P.vel.x) * kf; P.vel.y += (D.y * C.flySpeed - P.vel.y) * kf; P.vel.z += (D.z * C.flySpeed - P.vel.z) * kf; this.flyT = (this.flyT || 0) + h; return; }
-    const bob = Math.sin(g.time * 2.6) * 0.18, k = 1 - Math.exp(-6 * h); P.vel.y += (bob - P.vel.y) * k; // hold height with a gentle bob
-    const d = Math.exp(-C.hoverDrag * h); P.vel.x *= d; P.vel.z *= d; // the boost's forward speed carries you, slowly fading
+    // 0.27.3: the thumbsticks steer too. Left stick: forward and back along where you look, and sideways. Right stick up and down: climb and descend
+    // (its left and right still turn you). Everything is one wanted velocity that the suit eases toward, so there are no jerks when inputs change
+    const I = g.input, L = I.left, R = I.right, D = g.rig.headDir, dz = (v) => (Math.abs(v) < C.stickDead ? 0 : (v - Math.sign(v) * C.stickDead) / (1 - C.stickDead));
+    const thr = L.gripHeld && R.gripHeld && !L.triggerHeld && !R.triggerHeld ? 1 : 0, want = _fly.set(0, 0, 0).addScaledVector(D, Math.max(-1, Math.min(1, thr + dz(L.sy || 0)))).addScaledVector(g.rig.headRight, dz(L.sx || 0) * 0.8); want.y += dz(R.sy || 0) * 0.8;
+    const m = want.length(); if (m > 1) want.multiplyScalar(1 / m); this.thrusting = m > 0.05;
+    if (this.thrusting) { const kf = 1 - Math.exp(-C.flyAccel * h); want.multiplyScalar(C.flySpeed); P.vel.x += (want.x - P.vel.x) * kf; P.vel.y += (want.y - P.vel.y) * kf; P.vel.z += (want.z - P.vel.z) * kf; this.flyT = (this.flyT || 0) + h; return; }
+    // nothing held: glide down to a hover, holding height with a gentle bob
+    const bob = Math.sin(g.time * 2.6) * 0.18, k = 1 - Math.exp(-C.flyBrake * 1.6 * h); P.vel.y += (bob - P.vel.y) * k;
+    const d = Math.exp(-C.flyBrake * h); P.vel.x *= d; P.vel.z *= d;
   }
   /** 0.20: coming down after a flight sends out a small energy shockwave where you land. */
   onImpact(v, ny) {

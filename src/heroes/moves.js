@@ -59,11 +59,12 @@ export class FourCharge {
 function frame(g) { _f.copy(g.rig.headDir).setY(0); if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1); _f.normalize(); _r.crossVectors(_f, Y); return _f; }
 /** Hand i's velocity from your own arm, in your frame: sp (speed), fwd (where you face), up, out (away from your centre line). */
 export function handMotion(g, i, out = {}) {
-  const v = g.rig.hands[i].rel; frame(g); out.sp = v.length(); out.fwd = v.dot(_f); out.up = v.y; out.out = v.dot(_r) * (i === 1 ? 1 : -1); return out;
+  // (0.27.3: measured in the player's own units, so a giant's gestures need the same real arm speed as anyone's)
+  const v = g.rig.hands[i].rel, k = 1 / (g.rig.size || 1); frame(g); out.sp = v.length() * k; out.fwd = v.dot(_f) * k; out.up = v.y * k; out.out = v.dot(_r) * (i === 1 ? 1 : -1) * k; return out;
 }
 /** Where hand i is in your frame: fwd (ahead of your eyes), up (above your eyes), side (to your right). */
 export function handPlace(g, i, out = {}) {
-  const d = _a.copy(g.rig.hands[i].pos).sub(g.rig.head); frame(g); out.fwd = d.dot(_f); out.up = d.y; out.side = d.dot(_r); return out;
+  const d = _a.copy(g.rig.hands[i].pos).sub(g.rig.head).multiplyScalar(1 / (g.rig.size || 1)); frame(g); out.fwd = d.dot(_f); out.up = d.y; out.side = d.dot(_r); return out;
 }
 /** Every living enemy within `range` of o inside a cone of `deg` degrees around unit direction dir (very close ones always count). */
 export function inCone(g, o, dir, range, deg, fn) {
