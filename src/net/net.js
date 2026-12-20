@@ -103,7 +103,7 @@ export class Net {
       if (t.f && t.f.length === 6) { const c = p.curls; for (let k = 0; k < 2; k++) { const o = k ? c.R : c.L, b = k * 3; o[0] = t.f[b] / 9; o[1] = t.f[b + 1] / 9; o[2] = t.f[b + 2] / 9; o[3] = Math.min(1, o[2] + 0.03); o[4] = Math.min(1, o[2] + 0.06); } }
       av.setFar(p.head.distanceToSquared(g.rig.head) > (av.isFar ? 11 * 11 : 15 * 15)); // beyond about 15 m another player is drawn with half the triangles (back to full inside 11 m)
       const props = av.body.props; if (props.hammer) props.hammer.visible = !((t.x | 0) & 1); if (props.shield) props.shield.visible = !((t.x | 0) & 2); if (props.blaze) props.blaze.visible = !!((t.x | 0) & 4); if (props.limiter) props.limiter.visible = !((t.x | 0) & 4);
-      const big = ((t.x | 0) & 32) ? 1.3 : 1; if (av.body.scale !== big) av.body.setScale(big); // (Gamma Overload: he is bigger for everyone)
+      const big = ((t.x | 0) & 32) ? 1.6 : p.heroId === 'earthshatter' ? 1.2 : 1; if (av.body.scale !== big) av.body.setScale(big); // (Gamma Overload: he is bigger for everyone)
       av.pose(p.head, p.yaw, lp, lq, rp, rq, { vel: p.vel, curls: p.curls, dt, fly: p.heroId === 'tempestforge' && Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 6 && !t.g }); // (Aetherion boosts and hovers upright, tilting with his speed)
     }
   }
@@ -116,7 +116,8 @@ export class Net {
   sendStatus(id, k, dur, pw) { if (this.hostId) this.send('stat', { id, k, d: dur, p: pw }, this.hostId); }
   sendThrow(id, v, dmg) { if (this.hostId) this.send('throw', { id, v: [r2(v.x), r2(v.y), r2(v.z)], d: r2(dmg) }, this.hostId); }
   sendKill(e) { if (this.status === 'connected' && this.peers.size) this.send('kill', { id: e.id, kind: e.kind, lv: e.level, el: e.elite ? 1 : 0, p: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)] }); }
-  sendShock(x, y, z, r, dmg) { if (this.status === 'connected' && this.peers.size) this.send('shock', [r2(x), r2(y), r2(z), r, r2(dmg)]); }
+  sendWreck(type, id, to) { if (this.status === 'connected' && this.peers.size) this.send('wreck', [type, id], to); }
+  sendShock(x, y, z, r, dmg, knock = 1) { if (this.status === 'connected' && this.peers.size) this.send('shock', [r2(x), r2(y), r2(z), r, r2(dmg), knock]); }
   sendMissionStart(id) { this.hostId = this.id; this.send('mstart', { id }); }
   sendMissionEnd(d) { this.send('mend', d); this.hostId = null; }
 
@@ -125,11 +126,13 @@ export class Net {
     if (!m || typeof m.t !== 'string') return; const g = this.g, d = m.d; let p = this.peers.get(from); if (!p) { this.onJoin(from); p = this.peers.get(from); } p.last = performance.now();
     if (HOST_ONLY.has(m.t) && from !== this.hostId) return;
     switch (m.t) {
-      case 'hello': p.name = String(d.name || 'Hero').slice(0, 16); p.heroId = HEROES[d.hero] ? d.hero : 'monkey'; p.cos = d.cos && typeof d.cos === 'object' ? { fur: d.cos.fur | 0, acc: String(d.cos.acc || 'none').slice(0, 16), accColor: d.cos.accColor | 0 } : null; p.heroName = HEROES[p.heroId].name; p.level = d.level | 0; p.pal = d.pal | 0; g.hub && g.hub.con.invalidate(); break;
+      case 'hello': if (g.destruct && !p.toldWrecks) { p.toldWrecks = true; for (const id of g.destruct.downIds()) this.sendWreck(1, id, from); }
+        p.name = String(d.name || 'Hero').slice(0, 16); p.heroId = HEROES[d.hero] ? d.hero : 'monkey'; p.cos = d.cos && typeof d.cos === 'object' ? { fur: d.cos.fur | 0, acc: String(d.cos.acc || 'none').slice(0, 16), accColor: d.cos.accColor | 0 } : null; p.heroName = HEROES[p.heroId].name; p.level = d.level | 0; p.pal = d.pal | 0; g.hub && g.hub.con.invalidate(); break;
       case 'pose': p.target = d; p.hidden = !!d.hid; p.inMission = !!d.m; break;
       case 'shot': g.projectiles.fire({ kind: 'ally', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: 1.2, hex: d.hex, remote: true }); break;
       case 'eshot': if (g.mode === 'world') g.projectiles.fire({ kind: d.k, pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), dmg: d.d, life: d.l, hex: d.h, aoe: d.a, home: d.home ? g.playerRef : null, homeTurn: d.ht, remote: true }); break;
-      case 'shock': if (g.mode === 'world') g.combat.shockwave(new THREE.Vector3(d[0], d[1], d[2]), d[3], d[4]); break;
+      case 'wreck': if (g.destruct && Array.isArray(d)) g.destruct.remote(d[0] ? 1 : 0, d[1] | 0); break;
+      case 'shock': if (g.mode === 'world') g.combat.shockwave(new THREE.Vector3(d[0], d[1], d[2]), d[3], d[4], { knock: Math.min(3, Math.max(1, +d[5] || 1)) }); break;
       // (0.23: what a guest reports is checked by the host before it touches an enemy: real numbers only, and no bigger than any hero can do)
       case 'hit': { const e = g.enemies.byId.get(d.id), dm = +d.d, k = saneVec(d.k, 60); if (!(dm > 0 && dm <= MAX_HIT) || (d.k && !k)) { this.rejected++; break; } if (e && g.enemies.auth) e.remoteHit(dm, k, from); break; }
       case 'stun': { const e = g.enemies.byId.get(d.id), tt = +d.t; if (!(tt > 0 && tt <= 12)) { this.rejected++; break; } if (e && g.enemies.auth) e.stunFor(tt); break; }

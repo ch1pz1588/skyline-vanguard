@@ -84,7 +84,8 @@ export class Projectiles {
       } else if (cfg.owner === 'e') {
         if (!P.dead && g.mode === 'world') {
           // closest approach of the segment to the head and chest spheres
-          const t = segSphere(s.prev, ix, iy, iz, maxT, rig.head, 0.24 + cfg.r) ?? segSphere(s.prev, ix, iy, iz, maxT, P.c, 0.34 + cfg.r);
+          const sz = g.hero && g.hero.bodySize ? g.hero.bodySize() : 1;
+          const t = segSphere(s.prev, ix, iy, iz, maxT, rig.head, 0.24 * sz + cfg.r) ?? segSphere(s.prev, ix, iy, iz, maxT, P.c, 0.34 * sz + cfg.r);
           if (t !== null) { hitPlayer = true; hitPos = _d.set(s.prev.x + ix * t, s.prev.y + iy * t, s.prev.z + iz * t); }
           else if (!s.warned && g.hero) { const th = threatTime(s, rig.head); if (th > 0 && th < 0.7) { s.warned = true; g.hero.threat(s, th); } }
         }
@@ -111,7 +112,7 @@ export class Projectiles {
       if (enemy) { const dealt = enemy.hurt(s.dmg, pos, s.mult, { knock: _d2.set(ix, 0.1, iz).multiplyScalar(s.knock || 0), fromPlayer: true }); if (dealt > 0) { g.sfx.play('hit', pos, 0.5); g.hero && g.hero.onHit(enemy, dealt, s); } }
       if (s.onHit && owner === 'p') s.onHit(enemy, pos, s);
       if (hitPlayer) { P.damage(s.dmg, s.prev); }
-      if (!enemy && !hitPlayer) g.sfx.play('crack', pos, 0.25);
+      if (!enemy && !hitPlayer) { g.sfx.play('crack', pos, 0.25); if (owner !== 'e' && g.destruct) g.destruct.hitAt(pos, s.dmg * (s.mult || 1)); }
     }
     this.kill(s);
   }
@@ -148,11 +149,11 @@ export class Combat {
     }
   }
   /** Ring-shaped shockwave on the ground (brute slam, titan stomp). Hurts the local player if they are close to the ground inside the ring. */
-  shockwave(pos, radius, dmg, { thick = 1.6, hex = 0xffb060 } = {}) {
+  shockwave(pos, radius, dmg, { thick = 1.6, hex = 0xffb060, knock = 1 } = {}) {
     const g = this.g; g.fx.ring(pos, new THREE.Vector3(0, 1, 0), hex, radius, 0.45); g.fx.burst(pos, hex, 18, radius * 1.4, 0.1, 0.5); g.sfx.play('stomp', pos, 1.2);
     const head = g.rig.head, P = g.player; const dx = P.c.x - pos.x, dz = P.c.z - pos.z; const d = Math.hypot(dx, dz); const feet = P.floorY;
     if (d < radius + 0.3 && feet - pos.y < 2.4 && g.collision.clear(pos.x, pos.y + 0.8, pos.z, P.c.x, P.c.y, P.c.z)) { P.damage( // (0.24: a wall between you and the slam stops it)
-      dmg * (1 - d / (radius + 1) * 0.4), pos); P.vel.y = Math.max(P.vel.y, 7); P.vel.x += dx / (d || 1) * 6; P.vel.z += dz / (d || 1) * 6; }
+      dmg * (1 - d / (radius + 1) * 0.4), pos); P.vel.y = Math.max(P.vel.y, knock > 1 ? 8.5 : 7); P.vel.x += dx / (d || 1) * 6 * knock; P.vel.z += dz / (d || 1) * 6 * knock; this.lastKnock = knock; }
     if (head.distanceTo(pos) < radius * 3) P.shake = Math.max(P.shake, 0.6);
   }
 
@@ -164,8 +165,12 @@ export class Combat {
       const mp = hero.meleePoint ? hero.meleePoint(i) : null; // a held weapon strikes with its head, at the head's own speed
       const sp = mp ? mp.sp : w.rel.length(); if (sp < T.melee.minSpeed) continue;
       const at = mp ? mp.p : w.pos; let best = null, bestD = 1e9;
-      g.enemies.inRadius(at, mp ? mp.r : T.melee.radius + 0.25, (e, d) => { if (d < bestD) { best = e; bestD = d; } });
-      if (!best) continue;
+      g.enemies.inRadius(at, mp ? mp.r : T.melee.radius + 0.25, (e, d) => { if (d < bestD) { best = e; bestD = d; } }, false);
+      if (!best) { // 0.27: no demon there. A punch (or a weapon's swing) into the side of a car or a wall damages that instead
+        const st = g.destruct ? g.destruct.punch(at, mp ? this._v.copy(mp.dir).multiplyScalar(sp) : w.rel) : null;
+        if (st) { this.cool[i] = T.melee.cooldown; const dealt = g.destruct.damage(st, Math.min(T.melee.maxDamage, T.melee.base + T.melee.perSpeed * sp) * hero.dmgMul() * (hero.meleeMul ? hero.meleeMul(i) : 1), at); if (dealt > 0) { this.wallHits = (this.wallHits || 0) + 1; g.input.pulse(i, 0.8, 70); g.sfx.play('hit', at, 0.7, 0.8); } }
+        continue;
+      }
       if (hero.beforeMelee && hero.beforeMelee(best)) { this.cool[i] = T.melee.cooldown; g.input.pulse(i, 0.6, 60); continue; }
       this.cool[i] = T.melee.cooldown; const aerial = g.player.grounded ? 0 : hero.mod('aerial');
       let dmg = Math.min(T.melee.maxDamage, T.melee.base + T.melee.perSpeed * sp) * hero.dmgMul() * (1 + aerial) * (hero.meleeMul ? hero.meleeMul(i) : 1); const dir = mp ? this._v.copy(mp.dir) : this._v.copy(w.rel).normalize();

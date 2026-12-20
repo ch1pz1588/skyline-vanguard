@@ -4,7 +4,7 @@
 // head and body, so every attack, beam, cone, chain and lock-on in the game hits them like it hits a demon. A hit on a stand-in is sent
 // to that player, who takes the damage on their own machine and tells everyone when they are knocked out (and by whom).
 import * as THREE from 'three';
-import { Enemy } from '../enemies/enemy.js';
+import { Enemy, feetOf } from '../enemies/enemy.js';
 import { Panel, Pointers, THEME } from '../ui/panel.js';
 import { Save } from '../core/save.js';
 import { Settings } from '../core/settings.js';
@@ -12,7 +12,7 @@ import { ARENA } from '../world/props.js';
 import { T } from '../config/tuning.js';
 
 export const PVP = { dur: 180, goal: 5, scale: 0.6, winChips: 400, playChips: 120, xp: 300, trialChips: 260, trialXp: 320 }; // scale: player-vs-player damage (fights last longer than demon fights)
-const TRIAL = [[['thug', 4]], [['thug', 3], ['drone', 3]], [['brute', 2], ['thug', 3]]];
+const TRIAL = [[['thug', 4]], [['thug', 3], ['drone', 2], ['hexer', 1]], [['brute', 1], ['ram', 1], ['thug', 3]]];
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 /** Spawn slots around the edge, facing the middle. */
@@ -105,7 +105,7 @@ export class Arena {
     if (this.trial || this.inside(g.rig.head)) { g.hud && g.hud.toast('KNOCKED OUT', 0xff6b6b, 1.6); this.koT = 2.4; return true; }
     return false;
   }
-  respawnHere() { const g = this.g, s = arenaSlot(Math.floor(Math.random() * 8)); g.hero.enter(); g.player.teleport(s.x, s.y, s.z, s.yaw); g.player.invuln = 2.5; }
+  respawnHere() { const g = this.g, s = arenaSlot(Math.floor(Math.random() * 8)), ult = g.player.ult; g.hero.enter(); g.player.ult = ult; g.player.teleport(s.x, s.y, s.z, s.yaw); g.player.invuln = 2.5; }
   /** The battle is over (time, a winner, or a player left). Whoever sees it first tells the others, in case clocks drift apart. */
   endMatch(tell = true) {
     const g = this.g, M = this.match; if (!M || !M.live) return; M.live = false; if (tell && g.net && g.net.status === 'connected') g.net.send('pvp', { t: 'end', m: M.id });
@@ -125,7 +125,7 @@ export class Arena {
   trialSpawn(w) {
     const g = this.g, T0 = this.trial, lvl = Math.max(1, Save.hero(Save.data.form || 'monkey').level + 1);
     for (const [kind, n] of TRIAL[w]) for (let i = 0; i < n; i++) {
-      const a = Math.random() * 6.283, r = 8 + Math.random() * 12, x = ARENA.x + Math.sin(a) * r, z = ARENA.z + Math.cos(a) * r, y = ARENA.y + (kind === 'drone' ? 6 + Math.random() * 4 : kind === 'brute' ? 1.45 : 0.9);
+      const a = Math.random() * 6.283, r = 8 + Math.random() * 12, x = ARENA.x + Math.sin(a) * r, z = ARENA.z + Math.cos(a) * r, y = ARENA.y + (kind === 'drone' ? 6 + Math.random() * 4 : feetOf(kind));
       const e = g.enemies.spawn(kind, _v.set(x, y, z).clone(), lvl); if (e) { e.aware = true; e.unaware = false; e.state = e.state === 'idle' ? 'alert' : e.state; T0.spawned.push(e); g.fx.demonPop(_v.set(x, y, z), 0.8, 0xb060ff); }
     }
   }

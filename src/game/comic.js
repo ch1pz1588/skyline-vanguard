@@ -47,7 +47,7 @@ export class Comic {
   }
   /** You knocked a demon out. */
   ko(e) {
-    const g = this.g; if (e.passive || g.time < this.koT) return; this.koT = g.time + 0.28; const big = e.kind === 'brute' || e.kind === 'titan';
+    const g = this.g; if (e.passive || g.time < this.koT) return; this.koT = g.time + 0.28; const big = e.kind === 'brute' || e.kind === 'ram' || e.kind === 'titan';
     this.word(e.pos, big ? BIG_KO[(Math.random() * BIG_KO.length) | 0] : KO_WORDS[(Math.random() * KO_WORDS.length) | 0], big ? 1.5 : 1.1);
   }
   update(dt) {

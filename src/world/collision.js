@@ -64,6 +64,17 @@ export class CollisionWorld {
     const CS = this.CS; for (let ix = Math.floor(x0 / CS); ix <= Math.floor(x1 / CS); ix++) for (let iz = Math.floor(z0 / CS); iz <= Math.floor(z1 / CS); iz++) { const k = this.key(ix, iz); let arr = this.cells.get(k); if (!arr) this.cells.set(k, (arr = [])); arr.push(this.n); }
     return this.n++;
   }
+  /** 0.27: move or resize box i (a car driving along, a building coming down). It is re-filed in the grid when it crosses a cell's edge. */
+  set(i, x0, y0, z0, x1, y1, z1) {
+    const o = i * 6, b = this.b, CS = this.CS, f = Math.floor;
+    const a0 = f(b[o] / CS), a1 = f(b[o + 3] / CS), c0 = f(b[o + 2] / CS), c1 = f(b[o + 5] / CS), n0 = f(x0 / CS), n1 = f(x1 / CS), m0 = f(z0 / CS), m1 = f(z1 / CS);
+    b[o] = x0; b[o + 1] = y0; b[o + 2] = z0; b[o + 3] = x1; b[o + 4] = y1; b[o + 5] = z1;
+    if (a0 === n0 && a1 === n1 && c0 === m0 && c1 === m1) return;
+    for (let ix = a0; ix <= a1; ix++) for (let iz = c0; iz <= c1; iz++) { const arr = this.cells.get(this.key(ix, iz)); if (arr) { const k = arr.indexOf(i); if (k >= 0) arr.splice(k, 1); } }
+    for (let ix = n0; ix <= n1; ix++) for (let iz = m0; iz <= m1; iz++) { const k = this.key(ix, iz); let arr = this.cells.get(k); if (!arr) this.cells.set(k, (arr = [])); arr.push(i); }
+  }
+  /** 0.27: take box i out of the world (it stays in the list, far below everything, so the other boxes keep their numbers). */
+  disable(i) { this.set(i, 0, -9e5, 0, 0.01, -9e5 + 0.01, 0.01); }
   /**
    * Ray vs all boxes + ground plane (y=0). Returns the shared hit object or null.
    * Rays that start inside a box ignore that box (so you can't get trapped by your own web).

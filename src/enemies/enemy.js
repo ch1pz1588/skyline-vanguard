@@ -1,9 +1,10 @@
 // Enemies are demons: Gloomwing (kind 'drone': flies, telegraphed shots), Imp ('thug': patrols, sees/hears you, spits fire bursts),
-// Brute ('brute': charges, slams, throws rocks). The kind ids stay as they were, because saves, missions and the network use them.
+// Brute ('brute': charges, slams, throws rocks), and since 0.27 Ramhorn ('ram': a heavy that charges and throws you back) and Hexer ('hexer': a
+// caster that keeps away, blinks and sends a slow orb after you). The kind ids stay as they were, because saves, missions and the network use them.
 // AI only runs where `mgr.auth` is true (solo play or the squad host). Everyone else just draws what the host sends.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { T } from '../config/tuning.js';
+import { T, CITY_ONLY } from '../config/tuning.js';
 import { Save } from '../core/save.js';
 import { clamp, rand, damp } from '../core/util.js';
 import { geometryFor, demonMaterial, wingGeometry } from './models.js';
@@ -12,9 +13,9 @@ import { blobShadows } from '../world/blob.js';
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _push = { x: 0, y: 0, z: 0 };
 const WHITE = new THREE.Color(0xffffff);
 const STATUS_KEYS = ['slow', 'burn', 'poison', 'mark', 'weak', 'fear', 'lift', 'freeze', 'shock'];
-export const KIND_ORDER = ['drone', 'thug', 'brute', 'titan', 'dummy']; // (network ids: only ever append)
+export const KIND_ORDER = ['drone', 'thug', 'brute', 'titan', 'dummy', 'ram', 'hexer']; // (network ids: only ever append)
 /** What players call each kind. */
-export const KIND_NAMES = { drone: 'Gloomwing', thug: 'Imp', brute: 'Brute', titan: 'Foundry Titan', dummy: 'Training Dummy', crystal: 'Chip Crystal' };
+export const KIND_NAMES = { drone: 'Gloomwing', thug: 'Imp', brute: 'Brute', ram: 'Ramhorn', hexer: 'Hexer', titan: 'Foundry Titan', dummy: 'Training Dummy', crystal: 'Chip Crystal' };
 const LOD_NEAR = 4.5, LOD_FAR = 17, DIE_TIME = 0.26; // metres: the full mesh only within arm's reach, half the triangles out to LOD_FAR, a quarter beyond
 const EYE_GEO = new THREE.SphereGeometry(0.15, 14, 10), PUPIL_MAT = new THREE.MeshBasicMaterial({ color: 0x120004, fog: false });
 const BAR_BG = new THREE.SpriteMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthTest: false, fog: false });
@@ -51,7 +52,7 @@ export class Enemy {
   /** A rare Elite demon: bigger, tougher (2.5x health), hits harder, wears a golden crown of fire and pays three times the chips. */
   makeElite() {
     this.elite = true; this.maxHp *= ELITE.hp; this.hp = this.maxHp; this.dmgMul *= ELITE.dmg; this.group.scale.setScalar(ELITE.scale); this.radius *= ELITE.scale; if (this.feetOff) this.feetOff *= ELITE.scale; for (const s of this.sph) s.r *= ELITE.scale; this.barY *= ELITE.scale; this.barW *= 1.2;
-    this.crown = new THREE.Mesh(CROWN_GEO, CROWN_MAT); this.crown.position.y = this.kind === 'drone' ? 0.55 : this.kind === 'brute' ? 1.95 : 0.95; this.group.add(this.crown); this.barFill.material.color.setHex(0xffc43a);
+    this.crown = new THREE.Mesh(CROWN_GEO, CROWN_MAT); this.crown.position.y = this.kind === 'drone' ? 0.55 : this.kind === 'brute' ? 1.95 : this.kind === 'hexer' ? 2.0 : this.kind === 'ram' ? 1.2 : 0.95; this.group.add(this.crown); this.barFill.material.color.setHex(0xffc43a);
   }
   updateSpheres() { const s = this.sph[0]; s.x = this.pos.x; s.y = this.pos.y; s.z = this.pos.z; }
   get height() { return this.radius; }
@@ -114,7 +115,7 @@ export class Enemy {
   throwAt(v, dmg) { if (!this.mgr.auth) { this.mgr.net && this.mgr.net.sendThrow(this.id, v, dmg); return; } this.vel.copy(v); this.ballistic = true; this.impactDmg = dmg; this.stun = Math.max(this.stun, 0.5); this.thrownT = 0; }
   die(o = {}) {
     if (!this.alive) return; this.alive = false; const g = this.g;
-    const big = this.kind === 'brute' ? 2.2 : this.kind === 'titan' ? 7 : 1; g.fx.demonPop(this.pos, big, this.kind === 'drone' ? 0xff3a6a : this.kind === 'thug' ? 0xb060ff : 0xff6a2a);
+    const big = this.kind === 'brute' ? 2.2 : this.kind === 'ram' ? 1.9 : this.kind === 'titan' ? 7 : 1; g.fx.demonPop(this.pos, big, this.kind === 'drone' ? 0xff3a6a : this.kind === 'thug' ? 0xb060ff : this.kind === 'hexer' ? 0x3affc8 : this.kind === 'ram' ? 0xc8d0e8 : 0xff6a2a);
     g.sfx.play('pop', this.pos, this.kind === 'drone' ? 0.7 : 0.9, this.kind === 'brute' ? 0.7 : this.kind === 'drone' ? 1.2 : 1);
     this.bar.visible = this.barFill.visible = false; this.dieT = 0; if (g.comic && this.pos.distanceTo(g.rig.head) < 30) g.comic.ko(this);
     if (!o.remote) this.mgr.onKill && this.mgr.onKill(this, o); // remote = the host told us it died: rewards come with its kill message
@@ -223,8 +224,8 @@ export class Drone extends Enemy {
     if (tg) {
       this.retarget -= dt; const tooClose = this.pos.distanceTo(tg.pos) < 6;
       if (this.retarget <= 0 || tooClose) {
-        this.retarget = rand(2, 4.5); const a = Math.random() * 6.283, d = rand(11, 21); this.orbit.set(tg.pos.x + Math.cos(a) * d, tg.pos.y + rand(1, 9), tg.pos.z + Math.sin(a) * d);
-        let tries = 0; while (col.inside(this.orbit.x, this.orbit.y, this.orbit.z, 1.5) && tries++ < 8) this.orbit.y += 12;
+        this.retarget = rand(2, 4.5); const a = Math.random() * 6.283, d = rand(11, 21); this.orbit.set(tg.pos.x + Math.cos(a) * d, tg.pos.y + rand(0.8, 3.6), tg.pos.z + Math.sin(a) * d);
+        let tries = 0; while (col.inside(this.orbit.x, this.orbit.y, this.orbit.z, 1.5) && tries++ < 10) { const a2 = Math.random() * 6.283, d2 = rand(5, 16); this.orbit.set(tg.pos.x + Math.cos(a2) * d2, tg.pos.y + rand(0.8, 3.6), tg.pos.z + Math.sin(a2) * d2); } if (col.inside(this.orbit.x, this.orbit.y, this.orbit.z, 1.5)) this.orbit.y += 12;
       }
     }
     _v.copy(this.orbit).sub(this.pos); const dist = _v.length(); const sp = Math.min(C.speed, dist * 1.4);
@@ -325,6 +326,115 @@ export class Brute extends Enemy {
   }
 }
 
+// ------------------------------------------------------------------------------------------------ Ramhorn (0.27)
+/** A heavy melee demon. It walks at you, stops, lowers its head (a 0.85 s warning: a roar, a beep and its horns glowing), then charges in a
+ *  straight line much faster than it walks. If the charge reaches you, you are hurt and thrown a long way back. It cannot turn while it
+ *  charges: step aside and it runs past, and if it runs into a wall it stands dazed. Either way it needs a breather before the next one. */
+const RAM_STATES = ['stalk', 'wind', 'charge', 'recover'];
+export class Ram extends Enemy {
+  build() {
+    this.heavy = true; this.state = 'stalk'; this.stT = 0; this.cool = rand(1, 2.4); this.dir = new THREE.Vector3(0, 0, -1); this.feetOff = 0.95; this.barY = 1.55; this.barW = 1.5; this.rams = 0; this.dazes = 0; this.charges = 0;
+    this.sph[0].r = 0.95; this.radius = 0.95; this.sph.push({ x: 0, y: 0, z: 0, r: 0.6, m: 1 }); this.nSph = 2;
+  }
+  updateSpheres() { const a = this.sph[0], b = this.sph[1]; a.x = this.pos.x; a.y = this.pos.y; a.z = this.pos.z; if (b) { b.x = this.pos.x - Math.sin(this.yaw) * 1.05; b.y = this.pos.y; b.z = this.pos.z - Math.cos(this.yaw) * 1.05; } }
+  stepTo(x, z) { const feet = this.pos.y - this.feetOff; const gy = this.g.collision.groundHeight(x, z, feet + 0.6, 0); return feet - gy > 1.2 ? -1 : gy; }
+  onHurt() { this.aware = true; this.unaware = false; }
+  netFlags() { return RAM_STATES.indexOf(this.state); }
+  applyFlags(f) { this.state = RAM_STATES[f & 3]; }
+  ai(dt) {
+    const tg = this.mgr.targetFor(this), C = this.cfg; let wantX = 0, wantZ = 0, acc = 6;
+    if (this.state === 'stalk') {
+      if (tg) {
+        _v.set(tg.pos.x - this.pos.x, 0, tg.pos.z - this.pos.z); const d = _v.length() || 1; _v.multiplyScalar(1 / d); this.faceYaw(_v.x, _v.z, 5, dt);
+        if (d > 5) { wantX = _v.x * C.speed; wantZ = _v.z * C.speed; }
+        this.cool -= dt;
+        if (this.cool <= 0 && d < C.chargeRange && Math.abs(tg.pos.y - this.pos.y) < 5 && !tg.hidden && this.lineOfSight(tg.pos)) { this.state = 'wind'; this.stT = C.windup; this.g.sfx.play('roar', this.pos, 0.6, 1.35); this.g.sfx.play('warn', this.pos, 0.25); }
+      }
+    } else if (this.state === 'wind') {
+      if (tg) this.faceYaw(tg.pos.x - this.pos.x, tg.pos.z - this.pos.z, 10, dt);
+      this.stT -= dt;
+      if (this.stT <= 0) { this.state = 'charge'; this.stT = C.chargeTime; this.charges++; this.dir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); this.blockedN = 0; this.g.sfx.play('whoosh', this.pos, 0.8, 0.55); }
+    } else if (this.state === 'charge') {
+      this.stT -= dt; wantX = this.dir.x * C.charge; wantZ = this.dir.z * C.charge; acc = 16;
+      const hx = this.pos.x + this.dir.x * 0.9, hz = this.pos.z + this.dir.z * 0.9; let hit = false;
+      for (const t of this.mgr.targets) if (!t.dead && Math.hypot(t.pos.x - hx, t.pos.z - hz) < 1.7 && Math.abs(t.pos.y - this.pos.y) < 2.6) hit = true;
+      if (hit) { this.rams++; this.state = 'recover'; this.stT = 1.3; this.vel.multiplyScalar(0.25); this.mgr.shockwave(this.pos.x, this.pos.y - this.feetOff, this.pos.z, 3.4, C.damage * this.dmgMul, C.knock); }
+      else if (this.blockedN > 3) { this.dazes++; this.state = 'recover'; this.stT = 1.9; this.vel.set(0, 0, 0); this.g.fx.burst(_w.set(hx, this.pos.y, hz), 0xd8d0c0, 10, 4); this.g.sfx.play('hit', this.pos, 0.9, 0.7); }
+      else if (this.stT <= 0) { this.state = 'recover'; this.stT = 1; }
+    } else { this.stT -= dt; if (this.stT <= 0) { this.state = 'stalk'; this.cool = rand(2.2, 3.6); } }
+    const k = 1 - Math.exp(-acc * dt); this.vel.x += (wantX - this.vel.x) * k; this.vel.z += (wantZ - this.vel.z) * k;
+    this.walkStep(dt);
+    const gy2 = this.groundUnder(0.6); if (gy2 > -1e8) this.pos.y = damp(this.pos.y, gy2 + this.feetOff, 14, dt);
+  }
+  stunned(dt) { this.vel.multiplyScalar(Math.max(0, 1 - 6 * dt)); if (this.state !== 'stalk') { this.state = 'stalk'; this.cool = Math.max(this.cool, 1.5); } }
+  sync(dt) {
+    super.sync(dt); const sp = Math.hypot(this.vel.x, this.vel.z), wind = this.state === 'wind', run = this.state === 'charge';
+    this.body.rotation.x = damp(this.body.rotation.x, wind ? -0.22 : run ? -0.1 : this.state === 'recover' ? 0.08 : 0, 9, dt);
+    this.body.position.y = Math.abs(Math.sin(this.t * (run ? 16 : 7))) * 0.06 * Math.min(1, sp / 2) + (wind ? Math.sin(this.t * 30) * 0.015 : 0);
+    this.body.rotation.z = this.stun > 0 || (this.state === 'recover' && this.stT > 1.3) ? Math.sin(this.t * 20) * 0.08 : 0;
+    if (wind || run) { this.mat.emissive.r = Math.max(this.mat.emissive.r, wind ? 0.45 : 0.25); this.mat.emissive.g = Math.max(this.mat.emissive.g, wind ? 0.16 : 0.08); }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ Hexer (0.27)
+/** A ranged demon that keeps its distance. It backs away when you come within 17 m, strafes when you are at the range it likes, and when you
+ *  get within 8 m it blinks: a puff of teal smoke and it is 13 to 19 m further off (once every 5 s). Its attack is one hex orb, cast with a
+ *  1.1 s warning (the orb between its claws swells and whines): slow, it curves after you, and it bursts in a small blast. It has little health. */
+const HEX = 0x3affc8;
+export class Hexer extends Enemy {
+  build() {
+    this.home = this.pos.clone(); this.feetOff = 1.1; this.barY = 1.75; this.sph[0].r = 0.5; this.radius = 0.5; this.sph.push({ x: 0, y: 0, z: 0, r: 0.34, m: 1.5 }); this.nSph = 2;
+    this.orb = new THREE.Mesh(EYE_GEO, new THREE.MeshBasicMaterial({ color: HEX, fog: false })); this.orb.position.set(0, 0.22, -0.56); this.orb.scale.setScalar(0.55); this.group.add(this.orb);
+    this.fireT = rand(1.2, 2.4); this.tele = 0; this.blinkCd = rand(0.5, 1.5); this.strafe = Math.random() < 0.5 ? 1 : -1; this.strafeT = rand(1, 2.5); this.blinks = 0; this.casts = 0;
+  }
+  updateSpheres() { const a = this.sph[0], b = this.sph[1]; a.x = this.pos.x; a.y = this.pos.y - 0.2; a.z = this.pos.z; if (b) { b.x = this.pos.x; b.y = this.pos.y + 0.9; b.z = this.pos.z; } }
+  stepTo(x, z) { const feet = this.pos.y - this.feetOff; const gy = this.g.collision.groundHeight(x, z, feet + 0.5, 0); return feet - gy > 0.9 ? -1 : gy; }
+  onHurt() { this.aware = true; this.unaware = false; }
+  netFlags() { return this.tele > 0 ? 1 : 0; }
+  applyFlags(f) { if (f & 1) { if (this.tele <= 0) this.tele = this.cfg.cast; } else this.tele = 0; }
+  /** Vanish and reappear further from the target, on open ground it could have walked to. */
+  blink(tg) {
+    const g = this.g, col = g.collision, feet = this.pos.y - this.feetOff, away = Math.atan2(this.pos.x - tg.pos.x, this.pos.z - tg.pos.z);
+    for (let n = 0; n < 12; n++) {
+      const a = away + rand(-1.3, 1.3), r = rand(13, 19), x = this.pos.x + Math.sin(a) * r, z = this.pos.z + Math.cos(a) * r, gy = col.groundHeight(x, z, feet + 3, 0);
+      if (gy < -1e8 || Math.abs(gy - feet) > 2.5 || col.inside(x, gy + this.feetOff, z, 0.7) || (this.mgr.bounds && !this.mgr.bounds(x, z))) continue;
+      for (let i = 0; i < 6; i++) g.fx.puff(this.pos.x + rand(-0.3, 0.3), this.pos.y + rand(-0.8, 0.8), this.pos.z + rand(-0.3, 0.3), 0, 1, 0, 0x1a6a5a, 0.7, 0.7, 2, 0.5);
+      g.fx.ring(_w.set(this.pos.x, feet + 0.06, this.pos.z), Y_UP, HEX, 1.4, 0.4); g.sfx.play('summon', this.pos, 0.4, 1.8);
+      this.pos.set(x, gy + this.feetOff, z); this.vel.set(0, 0, 0); this.sn.pos.copy(this.pos); this.blinkCd = this.cfg.blinkCd; this.blinks++;
+      g.fx.ring(_w.set(x, gy + 0.06, z), Y_UP, HEX, 1.4, 0.4); for (let i = 0; i < 6; i++) g.fx.puff(x + rand(-0.3, 0.3), this.pos.y + rand(-0.8, 0.8), z + rand(-0.3, 0.3), 0, 1, 0, 0x1a6a5a, 0.7, 0.7, 2, 0.5);
+      return true;
+    }
+    this.blinkCd = 1; return false;
+  }
+  ai(dt) {
+    const tg = this.mgr.targetFor(this), C = this.cfg; let wantX = 0, wantZ = 0; this.blinkCd -= dt;
+    if (tg && !tg.hidden) {
+      _v.set(tg.pos.x - this.pos.x, 0, tg.pos.z - this.pos.z); const d = _v.length() || 1; _v.multiplyScalar(1 / d); this.faceYaw(_v.x, _v.z, 9, dt); this.aware = true; this.unaware = false;
+      this.strafeT -= dt; if (this.strafeT <= 0) { this.strafeT = rand(1.2, 3); this.strafe = -this.strafe; }
+      const fwd = d > C.far ? 1 : d < C.near ? -1 : 0, sp = (fwd < 0 ? 1 : 0.6) * C.speed * (this.tele > 0 ? 0.25 : 1), side = this.strafe * (fwd ? 0.35 : 0.7);
+      wantX = (_v.x * fwd - _v.z * side) * sp; wantZ = (_v.z * fwd + _v.x * side) * sp;
+      if (d < C.blinkAt && this.blinkCd <= 0 && this.tele <= 0) { this.blink(tg); return; }
+      this.fireT -= dt;
+      if (this.tele <= 0 && this.fireT <= 0 && d < 55 && this.lineOfSight(tg.pos)) { this.tele = C.cast; this.g.sfx.play('warn', this.pos, 0.2, 0.7); this.g.sfx.play('shriek', this.pos, 0.3, 0.55); }
+      if (this.tele > 0) {
+        this.tele -= dt;
+        if (this.tele <= 0) { const o = _w.set(this.pos.x - Math.sin(this.yaw) * 0.6, this.pos.y + 0.25, this.pos.z - Math.cos(this.yaw) * 0.6).clone(); const dir = this.aimAt(tg, o, C.boltSpeed, 0.4).clone(); this.shoot('ebolt', o, dir, C.boltSpeed, C.damage * this.dmgMul, { hex: HEX, aoe: 2.4, life: 5, home: 'player', homeTurn: 1.1 }); this.g.sfx.play('shot', this.pos, 0.5, 0.6); this.fireT = C.fire * rand(0.85, 1.3); this.casts++; }
+      }
+    } else this.tele = 0;
+    const k = 1 - Math.exp(-7 * dt); this.vel.x += (wantX - this.vel.x) * k; this.vel.z += (wantZ - this.vel.z) * k;
+    this.walkStep(dt);
+    const gy2 = this.groundUnder(0.5); if (gy2 > -1e8) this.pos.y = damp(this.pos.y, gy2 + this.feetOff, 12, dt);
+  }
+  stunned(dt) { this.tele = 0; this.vel.multiplyScalar(Math.max(0, 1 - 5 * dt)); const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt; if (this.stepTo(nx, nz) >= 0 && this.wallFree(nx, nz)) { this.pos.x = nx; this.pos.z = nz; } }
+  sync(dt) {
+    super.sync(dt); const k = this.tele > 0 ? 1 - this.tele / this.cfg.cast : 0;
+    this.body.position.y = Math.sin(this.t * 2.2) * 0.07; this.body.rotation.x = this.ballistic ? 1.1 : -k * 0.14; this.body.rotation.z = this.stun > 0 ? Math.sin(this.t * 22) * 0.1 : Math.sin(this.t * 1.3) * 0.03;
+    this.orb.position.y = 0.22 + this.body.position.y; this.orb.scale.setScalar(0.55 + k * 1.1 + Math.sin(this.t * 9) * 0.04); this.orb.material.color.setRGB(0.23 + k * 0.77, 1, 0.78 + k * 0.22);
+    this.orb.visible = this.alive;
+  }
+  dispose() { super.dispose(); this.orb.material.dispose(); }
+}
+
 // ------------------------------------------------------------------------------------------------ Manager
 // ------------------------------------------------------------------------------------------------ Training dummy
 /** A target dummy for the training gym. It takes hits and wobbles, falls over when beaten and springs back up with full health.
@@ -398,7 +508,10 @@ export class Crystal extends Enemy {
 }
 
 const LOCAL_KINDS = new Set(['crystal', 'rival', 'chest']);
-const ELITE_KINDS = new Set(['drone', 'thug', 'brute']), RISE_KINDS = new Set(['drone', 'thug', 'brute']), RISE = 0.55;
+const ELITE_KINDS = new Set(['drone', 'thug', 'brute', 'ram', 'hexer']), RISE_KINDS = new Set(['drone', 'thug', 'brute', 'ram', 'hexer']), RISE = 0.55;
+/** How far a walker's body centre is above its feet (what to add to the ground height when placing one). */
+export const FEET = { brute: 1.45, ram: 0.95, hexer: 1.1 };
+export const feetOf = (kind) => FEET[kind] || 0.9;
 /** Elite demons: chance per spawn, and how much bigger/tougher/harder-hitting/richer they are. */
 export const ELITE = { chance: 0.08, hp: 2.5, dmg: 1.3, scale: 1.22, chips: 3 };
 const CROWN_GEO = (() => { const parts = [new THREE.TorusGeometry(0.19, 0.028, 5, 16)]; parts[0].rotateX(Math.PI / 2); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, c = new THREE.ConeGeometry(0.045, 0.16, 5); c.translate(Math.cos(a) * 0.19, 0.08, Math.sin(a) * 0.19); parts.push(c); } return mergeGeometries(parts.map((q) => { q.deleteAttribute('uv'); return q.index ? q.toNonIndexed() : q; })); })(); // a little spiked crown
@@ -415,7 +528,7 @@ export class Chest extends Enemy {
     this.updateSpheres(); this.group.position.copy(this.pos); this.group.rotation.y = this.yaw;
   }
 }
-const CLASSES = { drone: Drone, thug: Thug, brute: Brute, dummy: Dummy, crystal: Crystal, chest: Chest }; // 'titan' is registered by the Game (it imports this file)
+const CLASSES = { drone: Drone, thug: Thug, brute: Brute, ram: Ram, hexer: Hexer, dummy: Dummy, crystal: Crystal, chest: Chest }; // 'titan' is registered by the Game (it imports this file)
 const SHADOW_MAX = 48, _sm = new THREE.Matrix4();
 export class EnemyManager {
   constructor(g) {
@@ -424,6 +537,8 @@ export class EnemyManager {
     this.shadows = blobShadows(SHADOW_MAX); this.shadows.name = 'enemyShadows'; g.scene.add(this.shadows); this.shadowT = 0; // 0.22: a soft shadow on the ground under every enemy
   }
   register(kind, cls) { this.registry[kind] = cls; }
+  /** Is (x, z) inside the playable map? (The city-only map ends at the edge of the paving.) */
+  bounds(x, z) { return !CITY_ONLY || Math.max(Math.abs(x), Math.abs(z)) < 332; }
   spawn(kind, pos, level = 1, id = 0, o = {}) {
     const E = this.registry[kind]; if (!E) return null; const local = LOCAL_KINDS.has(kind);
     if (o.elite === undefined && !id && this.auth && ELITE_KINDS.has(kind) && (!this.g.manual || this.elitesInTests)) o = { ...o, elite: Math.random() < ELITE.chance };
@@ -481,16 +596,18 @@ export class EnemyManager {
     }
     if (!be) return null; const h = this.tmpHit; h.enemy = be; h.t = bt; h.mult = bm; return h;
   }
-  /** Calls cb(enemy, distance) for every live enemy whose body is within r of p. */
-  inRadius(p, r, cb) {
+  /** Calls cb(enemy, distance) for every live enemy whose body is within r of p, and (0.27, unless structs is false) for the cars and
+   *  buildings within r, which are handed over as stand-ins that take damage like an enemy (world/destruct.js). */
+  inRadius(p, r, cb, structs = true) {
     for (const e of this.list.slice()) {
       if (!e.alive) continue; let best = 1e9;
       for (let k = 0; k < e.nSph; k++) { const s = e.sph[k]; const d = Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) - s.r; if (d < best) best = d; }
       if (best <= r) cb(e, Math.max(0, best));
     }
+    if (structs && this.g.destruct) this.g.destruct.inRadius(p, r, cb);
   }
   nearest(p, maxD, pred) { let be = null, bd = maxD; for (const e of this.list) { if (!e.alive || e.passive || (pred && !pred(e))) continue; const d = e.pos.distanceTo(p) - e.radius; if (d < bd) { bd = d; be = e; } } return be; }
   /** Enemy projectile: fired locally and (in a squad) also announced so every player's copy hits only its own player. */
   enemyShot(o) { this.g.projectiles.fire({ ...o, pos: o.pos.clone(), vel: o.vel.clone(), home: o.home === 'player' ? this.g.playerRef : o.home }); if (this.net) this.net.sendEShot(o); }
-  shockwave(x, y, z, r, dmg) { const p = _v.set(x, y, z).clone(); this.g.combat.shockwave(p, r, dmg); if (this.net) this.net.sendShock(x, y, z, r, dmg); }
+  shockwave(x, y, z, r, dmg, knock = 1) { const p = _v.set(x, y, z).clone(); this.g.combat.shockwave(p, r, dmg, { knock }); if (this.net) this.net.sendShock(x, y, z, r, dmg, knock); }
 }

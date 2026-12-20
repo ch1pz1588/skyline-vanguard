@@ -259,7 +259,7 @@ export class Player {
     }
     this.touching = colliding[0] || colliding[1]; this.hanging = !!(this.hook[0] || this.hook[1]); this.planted = this.touching || this.hanging;
     if (wasAny && !this.planted) { // hands came off: you are flying with whatever velocity the jump logic gave you
-      const sp = this.vel.length(); if (sp > 2.5) { this.lastLaunch = sp; this.launches++; g.sfx.play('whoosh', null, clamp(sp / 22, 0.1, 0.5), 1.35); }
+      const sp = this.vel.length(); if (sp > 2.5) { this.lastLaunch = sp; this.launches++; }
       const hero = g.hero; if (hero && hero.onLaunch) hero.onLaunch(sp);
     }
   }
@@ -321,7 +321,7 @@ export class Player {
     let sp = this.vel.length();
     if (!forced && !this.hanging && sp > 1.5) {
       const k = Math.min(this.loco.barFling, this.maxSpeed / sp); this.vel.multiplyScalar(k); sp *= k; this.lastLaunch = sp; this.launches++;
-      g.sfx.play('whoosh', null, Math.min(0.5, sp / 20), 1.3); if (g.hero && g.hero.onLaunch) g.hero.onLaunch(sp);
+ if (g.hero && g.hero.onLaunch) g.hero.onLaunch(sp);
     }
     g.moveEvent && g.moveEvent('release', { i, bar: hk.bar, speed: sp, forced });
   }

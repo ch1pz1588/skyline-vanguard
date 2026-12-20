@@ -10,6 +10,8 @@ import { MISSIONS, MISSION_BY_ID } from '../data/content.js';
 import { REGIONS, DIM } from '../world/world.js';
 import { Save } from '../core/save.js';
 import { Rng } from '../core/util.js';
+import { feetOf } from '../enemies/enemy.js';
+import { CITY_ONLY } from '../config/tuning.js';
 
 const TARGET = { city: 4, ruins: 5, forest: 4, volcano: 4, ice: 3, lab: 4, alien: 4, under: 5, portal: 3, dimension: 4 };
 const _v = new THREE.Vector3();
@@ -93,8 +95,9 @@ export class Activities {
     let have = 0; for (const e of g.enemies.list) if (e.ambient && e.alive && e.pos.distanceTo(head) < 170) have++;
     if (have >= want) return;
     const kind = this.rng.pick(R.foes), a = this.rng.next() * 6.283, d = this.rng.range(48, 95), x = head.x + Math.cos(a) * d, z = head.z + Math.sin(a) * d;
+    if (CITY_ONLY && Math.max(Math.abs(x), Math.abs(z)) > 332) return;
     const under = region === 'under', ref = under ? head.y + 3 : head.y + 60, gy = g.collision.groundHeight(x, z, ref); if (gy < -1e8 || (under && gy < -45)) return;
-    const y = kind === 'drone' ? gy + this.rng.range(under ? 3 : 7, under ? 10 : 16) : gy + (kind === 'brute' ? 1.45 : 0.9); if (g.collision.inside(x, y, z, 0.8)) return;
+    const y = kind === 'drone' ? gy + this.rng.range(under ? 3 : 7, under ? 10 : 16) : gy + feetOf(kind); if (g.collision.inside(x, y, z, 0.8)) return;
     const lvl = Math.max(1, Save.hero(Save.data.form || 'monkey').level + ({ volcano: 2, ice: 1, alien: 2, under: 2, dimension: 4 }[region] || 0));
     const e = g.enemies.spawn(kind, _v.set(x, y, z).clone(), lvl); if (!e) return; e.ambient = true; if (R.tint) e.mat.color.setHex(R.tint);
   }

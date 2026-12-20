@@ -254,6 +254,62 @@ const DESIGNS = {
       ...hornPair([[1.14, -1.16, -0.66], [1.15, -1.2, -0.76]], 0.045, 0xe0d2b4, { segs: 2, radial: 5 }),
     ],
   },
+  // RAMHORN (0.27): a low, four-legged battering ram of a demon: slate hide, a bone plate over its skull, two great curled horns and
+  // bone plates down its back. Origin = body centre (feet at y -0.95). It is as long as a brute is tall.
+  ram: {
+    vox: 0.06,
+    pal: { skin: { c: 0x232a3a, mottle: 0.2 }, plate: { c: 0x4a4650, mottle: 0.3 }, bone: { c: 0xcfc3a4, mottle: 0.12 }, dark: { c: 0x10131c }, socket: { c: 0x4a1408, glow: 0.4, mottle: 0 }, grad: 0.35, scale: 1.6 },
+    prims: [
+      E([0, 0.05, 0.2], [0.6, 0.52, 0.9], 0, 'skin'),
+      E([0, 0.36, -0.3], [0.6, 0.42, 0.5], 0.16, 'plate'),
+      E([0, 0.52, 0.4], [0.36, 0.18, 0.5], 0.12, 'plate'),
+      E([0, 0.02, -0.95], [0.4, 0.36, 0.38], 0.16, 'skin'),
+      E([0, 0.16, -1.22], [0.37, 0.28, 0.13], 0.07, 'bone'),
+      E([0, -0.2, -1.22], [0.24, 0.15, 0.2], 0.08, 'skin'),
+      C([0.1, -0.02, -1.36], [0.24, 0.02, -1.3], 0.045, 0.04, 0.02, 'socket', { sub: true, mir: true }),
+      C([0.42, -0.2, -0.45], [0.46, -0.78, -0.5], 0.21, 0.17, 0.09, 'skin', { mir: true }),
+      E([0.46, -0.87, -0.56], [0.18, 0.09, 0.21], 0.05, 'dark', { mir: true }),
+      C([0.4, -0.2, 0.75], [0.44, -0.78, 0.8], 0.22, 0.16, 0.09, 'skin', { mir: true }),
+      E([0.44, -0.87, 0.74], [0.17, 0.09, 0.2], 0.05, 'dark', { mir: true }),
+      C([0, 0.15, 1.05], [0, 0.34, 1.4], 0.1, 0.045, 0.06, 'skin'),
+    ],
+    parts: () => [
+      ...hornPair([[0.26, 0.34, -1.02], [0.6, 0.5, -0.86], [0.84, 0.3, -0.9], [0.84, 0.0, -1.14], [0.66, -0.1, -1.4], [0.5, 0.02, -1.52]], 0.14, 0x3a2c24, { tip: 0xe0d2b4, segs: 12, radial: 8 }),
+      ...ballPair([0.175, 0.0, -1.335], [0.06, 0.03, 0.03], [0, 0.3, 0.25], 0xff8a1a, 1),
+      horn([[0, 0.72, -0.4], [0, 0.98, -0.3]], 0.11, 0x4a4650, { segs: 3, radial: 6, tip: 0xcfc3a4 }),
+      horn([[0, 0.7, 0.1], [0, 0.94, 0.22]], 0.1, 0x4a4650, { segs: 3, radial: 6, tip: 0xcfc3a4 }),
+      horn([[0, 0.62, 0.6], [0, 0.82, 0.74]], 0.085, 0x4a4650, { segs: 3, radial: 6, tip: 0xcfc3a4 }),
+      ...hornPair([[0.1, -0.3, -1.38], [0.11, -0.4, -1.42]], 0.03, 0xe8dcc0, { segs: 2, radial: 5 }),
+      horn([[0, 0.34, 1.4], [0, 0.44, 1.52], [0, 0.5, 1.66]], 0.07, 0x232a3a, { segs: 3, radial: 5, tip: 0xcfc3a4 }),
+    ],
+  },
+  // HEXER (0.27): a tall, thin caster in a ragged robe that drifts just off the ground, long horns swept back, holding a hex orb between
+  // its claws (the orb is a separate mesh, so it can swell while it casts). Origin = body centre (the robe's hem at y -1.1).
+  hexer: {
+    vox: 0.04,
+    pal: { robe: { c: 0x10262a, mottle: 0.18 }, dark: { c: 0x081416 }, skin: { c: 0x5a6a62, mottle: 0.14 }, socket: { c: 0x06382c, glow: 0.5, mottle: 0 }, grad: 0.4 },
+    prims: [
+      C([0, -1.0, 0.02], [0, 0.15, 0], 0.4, 0.22, 0.1, 'robe'),
+      E([0, -1.02, 0.02], [0.44, 0.07, 0.44], 0.05, 'dark'),
+      E([0, 0.34, 0], [0.29, 0.3, 0.22], 0.12, 'robe'),
+      E([0, 0.52, 0.03], [0.46, 0.13, 0.27], 0.1, 'dark'),
+      C([0, 0.55, -0.02], [0, 0.8, -0.08], 0.085, 0.075, 0.05, 'skin'),
+      E([0, 0.95, -0.1], [0.18, 0.24, 0.2], 0.06, 'skin'),
+      E([0, 0.8, -0.24], [0.1, 0.1, 0.09], 0.06, 'skin'),
+      E([0, 1.08, 0.03], [0.23, 0.2, 0.25], 0.07, 'dark'),
+      C([0.045, 0.97, -0.3], [0.135, 1.0, -0.26], 0.035, 0.03, 0.02, 'socket', { sub: true, mir: true }),
+      C([0.4, 0.46, 0], [0.52, 0.12, -0.16], 0.075, 0.055, 0.05, 'robe', { mir: true }),
+      C([0.52, 0.12, -0.16], [0.3, 0.2, -0.46], 0.05, 0.04, 0.04, 'skin', { mir: true }),
+      E([0.27, 0.21, -0.5], [0.06, 0.06, 0.07], 0.03, 'skin', { mir: true }),
+    ],
+    parts: () => [
+      ...hornPair([[0.13, 1.2, 0.0], [0.24, 1.46, 0.1], [0.24, 1.72, 0.3], [0.18, 1.9, 0.52]], 0.05, 0x1c2a2a, { tip: 0xd9e9d8, segs: 8, radial: 7 }),
+      ...ballPair([0.09, 0.985, -0.285], [0.05, 0.022, 0.025], [0, 0.3, 0.3], 0x3affc8, 1),
+      ...hornPair([[0.24, 0.2, -0.56], [0.2, 0.22, -0.64]], 0.016, 0xd9e9d8, { segs: 2, radial: 5 }),
+      ...hornPair([[0.25, 0.25, -0.55], [0.2, 0.3, -0.62]], 0.016, 0xd9e9d8, { segs: 2, radial: 5 }),
+      ...hornPair([[0.4, 0.6, 0.06], [0.52, 0.76, 0.14]], 0.05, 0x1c2a2a, { segs: 3, radial: 5, tip: 0xd9e9d8 }),
+    ],
+  },
   // FOUNDRY TITAN: a colossal demon forged in the foundry's furnaces: charred iron skin split by molten cracks, a furnace heart in its
   // chest (the core it shows in phase 3), fists held out to hurl fire. Body-local: feet at y 0, head at about 15.
   titan: {

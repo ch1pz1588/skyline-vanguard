@@ -1,7 +1,7 @@
 // Soak: every form played for 36 s of game time by random hands, buttons and head turns, among enemies that fight back (no invulnerability).
 // Looks for what the scripted suites cannot: crashes, error reports, numbers going bad (NaN health was shipped in 0.19 to 0.21), leaving the world.
 import { launch } from './harness.mjs';
-const t = await launch({ iwer: false, width: 320, height: 180 });
+const t = await launch({ iwer: false, width: 320, height: 180, query: '?test=1&traffic=1' }); // (0.27: with the traffic's hitboxes on, as in the real game)
 await t.page.waitForFunction(() => window.__SV && window.__SV.ready, null, { timeout: 60000 });
 let fails = 0; const check = (n, ok, x = '') => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : '')); if (!ok) fails++; };
 const heroes = process.argv[2] ? process.argv[2].split(',') : ['monkey', 'threadrunner', 'aetherion', 'tempestforge', 'earthshatter', 'bastion', 'razorback', 'redline', 'dealer'];

@@ -44,6 +44,7 @@ import { Dex } from '../ui/dex.js';
 import { Net } from '../net/net.js';
 import { Gestures } from '../core/gestures.js';
 import { HERO_IDS, FORM_IDS, HEROES } from '../data/heroes.js';
+import { Destruction } from '../world/destruct.js';
 
 export class Game {
   constructor(canvas, opts = {}) {
@@ -66,10 +67,10 @@ export class Game {
   async init(progress = () => {}) {
     Save.load(); installLights(this.scene);
     this.cityData = generateCity();
-    for (const b of this.cityData.boxes) this.collision.add(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, b);
+    for (const b of this.cityData.boxes) b.ci = this.collision.add(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, b);
     progress(0.4);
     this.city = buildCityMeshes(this.cityData, this.renderer); this.scene.add(this.city.group);
-    for (const c of this.city.colliders) this.collision.add(c[0], c[1], c[2], c[3], c[4], c[5], { kind: 'prop' }); // trees, rooftop billboards, traffic lights
+    for (const c of this.city.colliders) c.ci = this.collision.add(c[0], c[1], c[2], c[3], c[4], c[5], { kind: 'prop' }); // trees, rooftop billboards, traffic lights
     progress(0.5); await new Promise((r) => setTimeout(r, 0)); prebuildEnemies(); // sculpt every demon now, so no fight ever stalls on it
     progress(0.55); this.world = new World(this); this.worldRegions = REGIONS; this.waypoint = null; // the open world around the city
     { const w = this.city.addWheel(this.world.h(WHEEL.x, WHEEL.z)); for (const c of w.colliders) this.collision.add(c[0], c[1], c[2], c[3], c[4], c[5], { kind: 'prop' }); } // the big wheel south of the city
@@ -80,6 +81,7 @@ export class Game {
     this.pause = new PauseMenu(this); this.title = new TitleMenu(this); this.applyBodyHeight(); Settings.onChange((k) => { if (k === 'groundAdj') this.applyBodyHeight(); });
     // menu text is drawn on canvases: once the web font arrives, redraw so it does not stay in the fallback font
     if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 40px "Barlow Condensed"'), document.fonts.load('700 40px "Barlow Condensed"')]).then(() => { this.hub.con.invalidate(); this.pause.panel.invalidate(); this.title.panel.invalidate(); this.hud.vitals.invalidate(); this.hud.main.invalidate(); }).catch(() => {});
+    this.destruct = new Destruction(this);
     progress(0.8); this.setHero(Save.data.form || 'monkey', true); progress(1);
   }
   heroIds() { return FORM_IDS; }
@@ -274,7 +276,8 @@ export class Game {
     if (hit || k > 0.45) this.comic.word(c.clone().setY(c.y + 1.2), k > 0.6 ? 'KRA-KOOM!' : hit ? 'WHAM!' : 'THOOM!', 1.2 + k * 0.4);
   }
   onPlayerDown() { Save.bump('deaths'); if (this.arena && this.arena.onPlayerDown()) return; this.missions && this.missions.onPlayerDown ? this.missions.onPlayerDown() : this.respawn(); }
-  respawn() { const s = this.respawnSpot ? this.respawnSpot() : this.padSpot(); this.hero.enter(); this.bodyFor(); this.player.teleport(s.x, s.y, s.z, s.yaw); this.player.invuln = 3; }
+  respawn() { const s = this.respawnSpot ? this.respawnSpot() : this.padSpot(), ult = this.player.ult; this.hero.enter(); this.player.ult = ult; // (0.27: being knocked out does not empty the ultimate meter)
+    this.bodyFor(); this.player.teleport(s.x, s.y, s.z, s.yaw); this.player.invuln = 3; }
   /** One body everywhere: Gorilla Tag's (your real arm length, no stretching, a short torso under your head). */
   bodyFor() { this.rig.reach = 1; }
   /** An enemy died (host/solo): pay out, then let the mission director and the squad know. */
@@ -286,10 +289,10 @@ export class Game {
   }
   /** Everybody in the squad gets the kill reward (host and guests run this). */
   rewardKill(kind, level, pos, elite = false) {
-    Save.bump('kills'); if (kind === 'drone') Save.bump('drones'); if (kind === 'brute') Save.bump('brutes'); if (kind === 'titan') Save.bump('bosses'); if (elite) Save.bump('elites');
+    Save.bump('kills'); if (kind === 'drone') Save.bump('drones'); if (kind === 'brute' || kind === 'ram') Save.bump('brutes'); if (kind === 'titan') Save.bump('bosses'); if (elite) Save.bump('elites');
     const C = T.enemy[kind], m = elite ? ELITE.chips : 1; this.reward(C.xp * (1 + 0.1 * (level - 1)) * m, C.credits * m, pos);
-    if (pos && C.credits > 0) this.chips.burst(pos, C.credits * m, { max: kind === 'titan' ? 40 : elite ? 22 : 14, spread: kind === 'titan' ? 4 : kind === 'brute' ? 1.6 : 1 }); // the chips burst out of the demon and fly to you
-    this.player.addUlt(kind === 'brute' ? 14 : 7);
+    if (pos && C.credits > 0) this.chips.burst(pos, C.credits * m, { max: kind === 'titan' ? 40 : elite ? 22 : 14, spread: kind === 'titan' ? 4 : kind === 'brute' || kind === 'ram' ? 1.6 : 1 }); // the chips burst out of the demon and fly to you
+    this.player.addUlt(kind === 'brute' || kind === 'ram' ? 14 : 7);
     const ml = this.hero && Save.masteryKill(this.hero.id); if (ml) { this.hud && this.hud.toast(`${this.hero.def.name.toUpperCase()} MASTERY ${ml}!  +${Math.round(ml * MASTERY.dmg * 100)}% damage`, 0xc08cff, 2.6); this.sfx.play('levelup', null, 0.6); }
   }
   finishMissionAsGuest(d) { this.missions.guestEnd(d); }
@@ -319,8 +322,14 @@ export class Game {
     this.autoRes(frame, this.rawDt(t));
     dt = this.clock(dt);
     if (this.manual) { /* tests drive update() themselves via __SV.step */ } else if (this.mode === 'attract') this.attract(dt); else this.update(dt, frame);
-    if (this.city) { this.city.sky.position.copy(this.mode === 'attract' ? this.camera.getWorldPosition(_p) : this.rig.head); this.city.update(dt, this.time, this.mode === 'attract' ? null : this.rig.head); }
+    if (this.city) { this.city.sky.position.copy(this.mode === 'attract' ? this.camera.getWorldPosition(_p) : this.rig.head); this.city.update(dt, this.time, this.mode === 'attract' ? null : this.rig.head, this.roadBlocks()); this.destruct && this.destruct.syncCars(); }
     this.renderer.render(this.scene, this.camera);
+  }
+  /** 0.27: the demons on foot near you, for the traffic to brake for (the same few objects are reused every frame). */
+  roadBlocks() {
+    const out = this._rb || (this._rb = []), h = this.rig.head; out.length = 0; if (this.mode !== 'world' || h.y > 60) return out;
+    for (const e of this.enemies.list) { if (out.length >= 12) break; if (e.alive && !e.passive && e.kind !== 'drone' && e.pos.y < 4 && Math.abs(e.pos.x - h.x) < 80 && Math.abs(e.pos.z - h.z) < 80) out.push(e.pos); }
+    return out;
   }
   /** One frame of the clock. Slow motion slows the WORLD (enemies, shots, effects, cooldowns), never you: your hands and body always move by realDt.
    *  (Until 0.12.2 your hand speed was measured against the slowed clock, so during a freeze a gentle push read as a hard one.) */
@@ -368,7 +377,7 @@ export class Game {
       this.dex.preUpdate(); // Y: the hero tablet
       P.update(rdt); rig.finishMove(inp);
       this.gestures.update(rdt); this.fx.scope++; try { this.hero.update(dt); } finally { this.fx.scope--; } this.combat.melee(dt);
-      this.enemies.update(dt); this.projectiles.update(dt);
+      this.enemies.update(dt); this.projectiles.update(dt); this.destruct && this.destruct.update(dt);
       this.missions && this.missions.update(dt); this.activities && this.activities.update(dt);
       this.spirits && this.spirits.update(dt);
       this.net && this.net.update(dt);

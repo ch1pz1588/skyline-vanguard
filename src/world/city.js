@@ -371,22 +371,24 @@ function entrances(city) {
  * mailboxes, bins, newspaper boxes and bus shelters. Deterministic, so every player sees the same street. Big pieces are solid.
  */
 function streetFurniture(city, trees, doors) {
-  const rng = new Rng(7373), geos = Array.from({ length: 9 }, () => []), colliders = [], P = CITY.PITCH, taken = [], count = { canopy: 0, bench: 0, planter: 0, cafe: 0, hydrant: 0, mailbox: 0, bin: 0, news: 0, shelter: 0 }, places = {};
+  const rng = new Rng(7373), geos = Array.from({ length: 9 }, () => []), colliders = [], doorParts = [], vn = new Array(9).fill(0), P = CITY.PITCH, taken = [], count = { canopy: 0, bench: 0, planter: 0, cafe: 0, hydrant: 0, mailbox: 0, bin: 0, news: 0, shelter: 0 }, places = {};
   for (const t of trees) taken.push([t.x, t.z, 1.5]); for (const l of city.lamps) taken.push([l.x, l.z, 0.9]);
   const free = (x, z, r) => !taken.some((q) => Math.abs(q[0] - x) < q[2] + r && Math.abs(q[1] - z) < q[2] + r) && !doors.some((e) => Math.abs(e.x - x) < 2.5 && Math.abs(e.z - z) < 2.5);
   /** Adds parts built in a local frame (+z points at the street, x runs along the kerb) at (x, z); solid = local boxes that block. */
   const put = (parts, x, z, yaw, solid = []) => {
     const ck = Math.max(0, Math.min(2, Math.floor((x + 324) / 216))) + 3 * Math.max(0, Math.min(2, Math.floor((z + 324) / 216))); // which ninth of the city
-    for (const g of parts) { g.rotateY(yaw); g.translate(x, 0, z); geos[ck].push(ni(g)); }
+    const start = vn[ck]; for (const g of parts) { g.rotateY(yaw); g.translate(x, 0, z); const q = ni(g); geos[ck].push(q); vn[ck] += q.attributes.position.count; }
     const c = Math.cos(yaw), sn = Math.sin(yaw);
     for (const [x0, y0, z0, x1, y1, z1] of solid) { const ax = x0 * c + z0 * sn, az = -x0 * sn + z0 * c, bx = x1 * c + z1 * sn, bz = -x1 * sn + z1 * c; colliders.push([x + Math.min(ax, bx), y0, z + Math.min(az, bz), x + Math.max(ax, bx), y1, z + Math.max(az, bz)]); }
+    return { ck, start, n: vn[ck] - start };
   };
   const wood = [0.52, 0.34, 0.2], iron = [0.17, 0.18, 0.2], stone = [0.74, 0.73, 0.7], canvas = [[0.8, 0.15, 0.12], [0.14, 0.5, 0.27], [0.15, 0.3, 0.7], [0.95, 0.7, 0.12], [0.1, 0.52, 0.58]];
   const brolly = [[0.86, 0.16, 0.14], [0.97, 0.76, 0.12], [0.13, 0.42, 0.8], [0.16, 0.6, 0.36], [0.95, 0.94, 0.9], [0.95, 0.45, 0.6]], flower = [[0.95, 0.4, 0.5], [0.98, 0.8, 0.2], [0.85, 0.3, 0.85], [0.95, 0.95, 0.95]];
   // a sloping canvas canopy over each front door
   for (const e of doors) {
     const g = box(3.4, 0.1, 1.3, rng.pick(canvas)); g.rotateX(0.3); g.translate(0, 3.12, 0.63);
-    put([g, box(3.4, 0.26, 0.05, [0.95, 0.94, 0.9], 0, 2.86, 1.27)], e.x, e.z, Math.atan2(e.nx, e.nz), [[-1.7, 2.92, 0, 1.7, 3.34, 1.25]]); count.canopy++;
+    const part = put([g, box(3.4, 0.26, 0.05, [0.95, 0.94, 0.9], 0, 2.86, 1.27)], e.x, e.z, Math.atan2(e.nx, e.nz), [[-1.7, 2.92, 0, 1.7, 3.34, 1.25]]); count.canopy++;
+    doorParts.push({ x: e.x, z: e.z, ck: part.ck, start: part.start, n: part.n, col: colliders[colliders.length - 1] });
   }
   const bench = () => [box(1.7, 0.07, 0.46, wood, 0, 0.45, 0), box(1.7, 0.42, 0.06, wood, 0, 0.74, 0.21), box(0.08, 0.45, 0.4, iron, -0.72, 0.225, 0), box(0.08, 0.45, 0.4, iron, 0.72, 0.225, 0)];
   const planter = () => { const f = rng.pick(flower); return [box(1.5, 0.55, 0.8, stone, 0, 0.275, 0), blob(0.5, [0.26, 0.52, 0.24], -0.32, 0.78, 0, 0.75), blob(0.42, [0.32, 0.6, 0.28], 0.34, 0.74, 0.05, 0.75), blob(0.16, f, 0.05, 0.98, 0.1, 1), blob(0.14, f, -0.5, 1.05, -0.1, 1)]; };
@@ -413,8 +415,8 @@ function streetFurniture(city, trees, doors) {
       if (rng.chance(0.12)) tryPut('news', news, 24.5, 0.9);
     }
   }
-  const chunks = geos.map((list, k) => (list.length ? { geo: mergeGeometries(list), cx: ((k % 3) - 1) * 216, cz: (Math.floor(k / 3) - 1) * 216 } : null)).filter(Boolean);
-  return { chunks, colliders, count, places };
+  const chunks = geos.map((list, k) => (list.length ? { k, geo: mergeGeometries(list), cx: ((k % 3) - 1) * 216, cz: (Math.floor(k / 3) - 1) * 216 } : null)).filter(Boolean);
+  return { chunks, colliders, count, places, doors: doorParts };
 }
 
 /** Street trees: in pits along the kerbs, about half the block sides. Deterministic so every player has the same ones. */
@@ -460,21 +462,22 @@ export function buildCityMeshes(city, renderer = null) {
   bldGeo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(styles, 2));
   const blds = instanced(bldGeo, bldMat, city.boxes, (b, o, c) => {
     o.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); o.scale.set(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0); o.rotation.set(0, 0, 0); c.setRGB(b.color[0], b.color[1], b.color[2]);
-  }); blds.name = 'buildings'; g.add(blds);
+  }); blds.name = 'buildings'; g.add(blds); out.blds = blds; out.bldStyles = bldGeo.attributes.aStyle; out.unitGeo = unit; out.plainMat = plainMat;
+  const roofSets = []; out.roofSets = roofSets; const addRoof = (items, mesh) => { roofSets.push({ items, mesh }); g.add(mesh); };
   // roof props
-  g.add(instanced(unit, plainMat, city.roof.ac, (a, o, c) => { o.position.set(a.x, a.y, a.z); o.scale.set(a.sx, a.sy, a.sz); o.rotation.set(0, 0, 0); c.setRGB(0.7, 0.71, 0.72); }));
+  addRoof(city.roof.ac, instanced(unit, plainMat, city.roof.ac, (a, o, c) => { o.position.set(a.x, a.y, a.z); o.scale.set(a.sx, a.sy, a.sz); o.rotation.set(0, 0, 0); c.setRGB(0.7, 0.71, 0.72); }));
   const tank = tinted(new THREE.CylinderGeometry(1, 1, 1, 10), 1, 1, 1);
-  g.add(instanced(tank, plainMat, city.roof.tanks, (t, o, c) => { o.position.set(t.x, t.y + 3.4, t.z); o.scale.set(t.r, 3.4, t.r); o.rotation.set(0, 0, 0); c.setRGB(0.55, 0.36, 0.24); }));
+  addRoof(city.roof.tanks, instanced(tank, plainMat, city.roof.tanks, (t, o, c) => { o.position.set(t.x, t.y + 3.4, t.z); o.scale.set(t.r, 3.4, t.r); o.rotation.set(0, 0, 0); c.setRGB(0.55, 0.36, 0.24); }));
   const spire = tinted(new THREE.ConeGeometry(0.5, 1, 4), 1, 1, 1); spire.translate(0, 0.5, 0);
-  g.add(instanced(spire, plainMat, city.roof.spires, (s, o, c) => { o.position.set(s.x, s.y, s.z); o.scale.set(s.base, s.h, s.base); o.rotation.set(0, Math.PI / 4, 0); c.setRGB(0.55, 0.62, 0.72); }));
+  addRoof(city.roof.spires, instanced(spire, plainMat, city.roof.spires, (s, o, c) => { o.position.set(s.x, s.y, s.z); o.scale.set(s.base, s.h, s.base); o.rotation.set(0, Math.PI / 4, 0); c.setRGB(0.55, 0.62, 0.72); }));
   const ant = tinted(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), 1, 1, 1);
-  g.add(instanced(ant, plainMat, city.roof.antennas, (a, o, c) => { o.position.set(a.x, a.y, a.z); o.scale.set(0.35, a.h, 0.35); o.rotation.set(0, 0, 0); c.setRGB(0.75, 0.75, 0.78); }));
+  addRoof(city.roof.antennas, instanced(ant, plainMat, city.roof.antennas, (a, o, c) => { o.position.set(a.x, a.y, a.z); o.scale.set(0.35, a.h, 0.35); o.rotation.set(0, 0, 0); c.setRGB(0.75, 0.75, 0.78); }));
   const blink = surfaceMaterial({ windows: false, glow: 0.6 });
-  g.add(instanced(unit, blink, city.roof.antennas, (a, o, c) => { o.position.set(a.x, a.y + a.h, a.z); o.scale.set(0.7, 0.7, 0.7); o.rotation.set(0, 0, 0); c.setRGB(0.9, 0.1, 0.1); }));
+  addRoof(city.roof.antennas, instanced(unit, blink, city.roof.antennas, (a, o, c) => { o.position.set(a.x, a.y + a.h, a.z); o.scale.set(0.7, 0.7, 0.7); o.rotation.set(0, 0, 0); c.setRGB(0.9, 0.1, 0.1); }));
 
   // billboards: big ads on walls and roofs, tall signs (the panels in one draw call, their frames in another)
   const bb = buildBillboards(city, renderer); out.billboards = bb; g.add(bb.mesh);
-  if (bb.frames) { const fm = new THREE.Mesh(bb.frames, plainMat); fm.frustumCulled = false; fm.name = 'billboardFrames'; g.add(fm); }
+  if (bb.frames) { const fm = new THREE.Mesh(bb.frames, plainMat); fm.frustumCulled = false; fm.name = 'billboardFrames'; g.add(fm); bb.frameMesh = fm; }
   out.colliders.push(...bb.colliders);
 
   // 0.21: the headquarters is Vanguard Tower (tower.js): pylons, halo, belts, emblems and a hologram on the shaft that was already there
@@ -495,7 +498,7 @@ export function buildCityMeshes(city, renderer = null) {
   // everything on the sidewalks, in one mesh
   const fur = streetFurniture(city, trees, doors); out.furniture = fur.count; out.furniturePlaces = fur.places;
   const furG = new THREE.Group(); furG.name = 'streetFurniture'; g.add(furG); out.colliders.push(...fur.colliders);
-  const furChunks = fur.chunks.map((c) => { const m = new THREE.Mesh(c.geo, plainMat); furG.add(m); return { mesh: m, cx: c.cx, cz: c.cz }; }); // (each culled on its own when out of view)
+  const furChunks = fur.chunks.map((c) => { const m = new THREE.Mesh(c.geo, plainMat); furG.add(m); return { mesh: m, cx: c.cx, cz: c.cz, k: c.k }; }); out.furChunks = furChunks; out.doorParts = fur.doors; // (each culled on its own when out of view)
 
   // traffic: cars drive along their lanes (right-hand traffic) and wrap around at the city's edge
   const body = tinted(new THREE.BoxGeometry(1.9, 0.75, 4.4).translate(0, 0.62, 0), 1, 1, 1);
@@ -517,11 +520,11 @@ export function buildCityMeshes(city, renderer = null) {
   const cars = { name: 'cars', fleet, count: city.cars.length };
   const carShadows = blobShadows(city.cars.length, 2.9, 5.9); carShadows.name = 'carShadows'; g.add(carShadows); cars.shadows = carShadows; // 0.22: a soft shadow under every car
   const co = new THREE.Object3D();
-  const placeCars = (p = null) => { let near = 0, sn = 0; for (const f of fleet) { let a = 0, b = 0; for (const i of f.list) { const d = drive[i]; co.position.set(d.x, 0.035, d.z); co.rotation.set(0, d.yaw, 0); co.scale.set(1, 1, 1); co.updateMatrix(); carShadows.setMatrixAt(sn++, co.matrix); co.position.y = 0; co.updateMatrix();
+  const placeCars = (p = null) => { let near = 0, sn = 0; for (const f of fleet) { let a = 0, b = 0; for (const i of f.list) { const d = drive[i]; if (d.dead) continue; co.position.set(d.x, 0.035, d.z); co.rotation.set(0, d.yaw, 0); co.scale.set(1, 1, 1); co.updateMatrix(); carShadows.setMatrixAt(sn++, co.matrix); co.position.y = 0; co.updateMatrix();
       if (f.hi && p && p.y < 90 && (d.x - p.x) * (d.x - p.x) + (d.z - p.z) * (d.z - p.z) < CAR_NEAR * CAR_NEAR) { f.hi.setMatrixAt(a++, co.matrix); near++; } else f.lo.setMatrixAt(b++, co.matrix); }
     f.lo.count = b; f.lo.instanceMatrix.needsUpdate = true; if (f.hi) { f.hi.count = a; f.hi.instanceMatrix.needsUpdate = true; } } cars.near = near; carShadows.count = sn; carShadows.instanceMatrix.needsUpdate = true; };
   placeCars(); out.cars = cars;
-  out.drive = drive;
+  out.drive = drive; out.carGeo = carGeo; out.carLim = lim;
   // cars in one lane keep their order: each follows the one ahead of it
   const lanes = new Map();
   for (const d of drive) { d.v = d.speed; const k = (d.horiz ? 'h' : 'v') + Math.round((d.horiz ? d.z : d.x) * 2); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(d); }
@@ -539,6 +542,7 @@ export function buildCityMeshes(city, renderer = null) {
     ...lampQ([0.95, 0.12, 0.1], 5.2), ...lampQ([0.5, 0.36, 0.06], 4.82), ...lampQ([0.08, 0.45, 0.16], 4.44)]);
   const tls = instanced(tlGeo, plainMat, tl, (t, o, c) => { o.position.set(t.x, 0, t.z); o.rotation.set(0, t.yaw, 0); o.scale.set(1, 1, 1); c.setRGB(1, 1, 1); }); tls.name = 'trafficLights'; g.add(tls);
   for (const t of tl) out.colliders.push([t.x - 0.15, 0, t.z - 0.15, t.x + 0.15, 5.6, t.z + 0.15]);
+  for (const l of city.lamps) out.colliders.push([l.x - 0.12, 0, l.z - 0.12, l.x + 0.12, 7.5, l.z + 0.12]); // 0.27: street lamp poles are solid (they had no collision)
 
   // ground (with the baked shadows)
   const shadow = bakeShadows(city.boxes, trees);
@@ -550,11 +554,13 @@ export function buildCityMeshes(city, renderer = null) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), sm); sky.frustumCulled = false; sky.renderOrder = -10; out.sky = sky; g.add(sky);
 
   /** Moves the traffic: cars keep their distance and brake for a player standing in the road (p = the player's head). Turns the big wheel. */
-  out.update = (dt, t, p = null) => {
+  out.update = (dt, t, p = null, obs = null) => {
     for (const d of drive) {
-      const pos = d.horiz ? d.x : d.z; let target = d.speed;
-      if (d.ahead) { let gap = ((d.horiz ? d.ahead.x : d.ahead.z) - pos) * d.dir; if (gap < 0) gap += lim * 2; if (gap < 15) target = Math.max(0, (gap - 6.5) / 8.5) * d.speed; }
-      if (p && p.y < 4.5) { const lat = d.horiz ? p.z - d.z : p.x - d.x, along = ((d.horiz ? p.x : p.z) - pos) * d.dir; if (Math.abs(lat) < 2.3 && along > -3 && along < 17) target = along < 7.5 ? 0 : Math.min(target, d.speed * (along - 7.5) / 9.5); }
+      if (d.dead) continue;
+      const pos = d.horiz ? d.x : d.z; let target = d.speed, ah = d.ahead, hops = 0; while (ah && ah.dead && hops++ < 8) ah = ah.ahead;
+      if (ah && !ah.dead && ah !== d) { let gap = ((d.horiz ? ah.x : ah.z) - pos) * d.dir; if (gap < 0) gap += lim * 2; if (gap < 15) target = Math.max(0, (gap - 6.5) / 8.5) * d.speed; }
+      if (p && p.y < 4.5) { const lat = d.horiz ? p.z - d.z : p.x - d.x, along = ((d.horiz ? p.x : p.z) - pos) * d.dir; if (Math.abs(lat) < 2.3 && along > -3 && along < 17) { target = along < 7.5 ? 0 : Math.min(target, d.speed * (along - 7.5) / 9.5); if (along < 4.2) d.v = Math.min(d.v, Math.max(0, along - 3) * 3); } }
+      if (obs) for (const q of obs) { const lat = d.horiz ? q.z - d.z : q.x - d.x, along = ((d.horiz ? q.x : q.z) - pos) * d.dir; if (Math.abs(lat) < 2.2 && along > 0 && along < 15) { target = along < 7 ? 0 : Math.min(target, d.speed * (along - 7) / 8); if (along < 4.2) d.v = Math.min(d.v, Math.max(0, along - 3) * 3); } }
       d.v += (target - d.v) * Math.min(1, dt * 3.5); if (target === 0 && d.v < 0.25) d.v = 0;
       const np = pos + d.dir * d.v * dt, w = np > lim ? np - lim * 2 : np < -lim ? np + lim * 2 : np; if (d.horiz) d.x = w; else d.z = w;
     }

@@ -32,7 +32,7 @@ const HEAD = HAMMER_HEAD; // the hammer head's centre along the (short) handle, 
 // Flight: twirl the hammer (hold its hand's trigger, or press A), then punch to take off.
 // window: seconds an A-press twirl lasts; grace: seconds the twirl outlasts the trigger (so letting go of trigger and grip together still
 // throws); punch: m/s outwards along the arm.
-const FLY = { speed: 25, minArm: 0.4, fullArm: 0.6, down: -0.75, cost: 2.4, window: 2.2, grace: 0.3, punch: 2.2 };
+const FLY = { speed: 31, minArm: 0.4, fullArm: 0.6, down: -0.75, cost: 2.4, window: 2.2, grace: 0.3, punch: 2.2 };
 const RAM = { minSpeed: 9, radius: 0.95, dmg: 22, perSpeed: 1.6, again: 0.6 };
 // Lightning Slam (the ultimate): whirl the hammer and raise it straight up over your head (for raise seconds) to launch into the sky;
 // up there, swing it down (swing: m/s downwards) to crash onto where you look. hang: seconds you can stay up before it dives anyway.

@@ -271,6 +271,8 @@ export class Aetherion extends Hero {
     if (this.thrustT > 0) { this.thrustT -= h; P.gravityScale = 0.35; P.maxSpeed = 60; return; }
     if (!this.hovering) return;
     P.gravityScale = 0; P.walkEnabled = false; P.maxSpeed = 60;
+    // 0.27, real flight: with BOTH grips held (no triggers) you fly where you look: up, down, any way, building up to flySpeed. One grip still hovers in place
+    const I = g.input; if (I.left.gripHeld && I.right.gripHeld && !I.left.triggerHeld && !I.right.triggerHeld) { const kf = 1 - Math.exp(-C.flyAccel * h), D = g.rig.headDir; P.vel.x += (D.x * C.flySpeed - P.vel.x) * kf; P.vel.y += (D.y * C.flySpeed - P.vel.y) * kf; P.vel.z += (D.z * C.flySpeed - P.vel.z) * kf; this.flyT = (this.flyT || 0) + h; return; }
     const bob = Math.sin(g.time * 2.6) * 0.18, k = 1 - Math.exp(-6 * h); P.vel.y += (bob - P.vel.y) * k; // hold height with a gentle bob
     const d = Math.exp(-C.hoverDrag * h); P.vel.x *= d; P.vel.z *= d; // the boost's forward speed carries you, slowly fading
   }

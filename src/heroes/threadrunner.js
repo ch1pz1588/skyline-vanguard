@@ -70,7 +70,7 @@ export class Threadrunner extends Hero {
     }
   }
   cleanup() { if (this.ui) { for (const sp of this.ui) { sp.parent && sp.parent.remove(sp); sp.material.dispose(); } this.ui = null; } for (const L of this.lines) this.dropLine(L); this.zip = null; this.domainT = 0; this.trapped.clear(); this.chain = 0; this.shooting = [false, false]; this.endSlam(); for (const e of [...this.marks.keys()]) this.unmark(e); this.charge = 0; this.comboT = 0; }
-  hudRows() { const S = this.wslam; return [{ key: 'Grip', label: 'Web Shooters', frac: 1, cost: C.rapidCost }, { key: 'Trigger', label: S ? 'ARMS UP + DOWN' : this.chain > 0 && this.comboT > 0 ? `CHAIN x${this.chain + 1}` : `Web Traversal ${Math.floor(this.charge)}%`, frac: this.charge / 100, cost: 0 }, { key: 'Both grips', label: S ? `Web Slam ${S.n}/${S.max}` : this.domainT > 0 ? `DOMAIN ${Math.ceil(this.domainT)}s` : "Spider's Domain", frac: this.domainT > 0 ? this.domainT / C.domainTime : this.g.player.ult / 100, cost: 0 }]; }
+  hudRows() { const S = this.wslam; return [{ key: 'Grip', label: 'Web Shooters', frac: 1 - Math.max(0, Math.min(1, Math.max(this.shootT[0], this.shootT[1]) * C.rapidRate)), cost: C.rapidCost }, { key: 'Trigger', label: S ? 'ARMS UP + DOWN' : this.chain > 0 && this.comboT > 0 ? `CHAIN x${this.chain + 1}` : `Web Traversal ${Math.floor(this.charge)}%`, frac: this.charge / 100, cost: 0 }, { key: 'Both grips', label: S ? `Web Slam ${S.n}/${S.max}` : this.domainT > 0 ? `DOMAIN ${Math.ceil(this.domainT)}s` : "Spider's Domain", frac: this.domainT > 0 ? this.domainT / C.domainTime : this.g.player.ult / 100, cost: 0 }]; }
   get customUlt() { return true; } // Web Slam: the grip on both controllers, aiming at an enemy, when the meter is full (see tick)
   get ultHint() { return 'both grips on an enemy'; }
   /** Wall-crawling: hands stick to any wall they touch and climbing is quicker. */
@@ -148,7 +148,7 @@ export class Threadrunner extends Hero {
         if (!L.attached) {
           L.t = Math.min(1, L.t + dt / L.dur);
           if (L.t >= 1) {
-            L.attached = true; L.len = Math.max(C.minLen, P.c.distanceTo(L.anchor)); g.sfx.play('webhit', L.anchor, 0.7); g.fx.burst(L.anchor, 0xaaf0ff, 6, 3, 0.05, 0.3); g.input.pulse(i, 0.6, 60);
+            L.attached = true; L.len = Math.max(C.minLen, P.c.distanceTo(L.anchor)) * (L.enemy ? 1 : 1.05); g.sfx.play('webhit', L.anchor, 0.7); g.fx.burst(L.anchor, 0xaaf0ff, 6, 3, 0.05, 0.3); g.input.pulse(i, 0.6, 60);
             if (!L.enemy) { _a.copy(L.anchor).sub(P.c).normalize(); P.vel.addScaledVector(_a, 3.5); }
           }
         }
@@ -163,6 +163,9 @@ export class Threadrunner extends Hero {
     }
     this.drawCrosshairs(free);
     if (this.swinging) this.charge = Math.min(100, this.charge + C.chargeSwing * dt);
+    // 0.27, swing dash: while swinging, throw a hand backward hard (over 3.2 m/s) and you surge forward; once every 1.1 s
+    this.dashCd = (this.dashCd || 0) - dt;
+    if (this.swinging && this.dashCd <= 0) for (let i = 0; i < 2; i++) { const w = rig.hands[i]; if (!w.present) continue; if (-(w.rel.x * rig.headDir.x + w.rel.z * rig.headDir.z) < 3.2) continue; const f = _a.copy(rig.headDir).setY(0); if (f.lengthSq() < 1e-4) break; f.normalize(); P.vel.addScaledVector(f, 8); P.vel.y += 1.5; this.dashCd = 1.1; this.dashes = (this.dashes || 0) + 1; g.sfx.play('whoosh', null, 0.7, 1.6); g.fx.ring(P.c, f, this.pal.glow, 1.4, 0.25); inp.pulse(i, 0.8, 70); break; }
     if (this.comboT > 0) this.comboT -= dt;
     this.markTick(dt);
     if (this.wslam) this.slamTick(dt);

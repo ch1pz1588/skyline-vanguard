@@ -51,7 +51,7 @@ export const HEROES = {
     id: 'aetherion', name: 'Aetherion', title: 'The Sky Engine', bespoke: true, noButtons: true, hud: 'visor', role: 'Flier / Ranged', align: 'hero', // (his whole kit is on the grips and triggers)
     look: 'aether model:aetherion emb:none glove:disc gsuit:1 glovec:5a0d12 bulk:1.3 hands:1.25', colors: { suit: 0xc41e2a, trim: 0xd9dfe8, glow: 0x38b6ff }, // 0.25: his body is the player's own model (assets/aetherion.glb): a red and silver armoured bust with blue lights. Before: 'aether sh:lasers emb:hexcore glove:disc gsuit:1 pat:4 lines bulk:1.15 hands:1.4'
     blurb: 'A legless armoured flier with an energy cannon in each hand. Boost into the sky, hover on palm thrusters and finish with a storm of homing missiles.',
-    stats: { hp: 120, energy: 140, dmg: 1 }, spirit: { rarity: 'epic', source: 'secret', hint: 'Hidden on the roof of the tallest tower in Luma Heights, to the east', note: 4 },
+    stats: { hp: 120, energy: 210, dmg: 1 }, spirit: { rarity: 'epic', source: 'secret', hint: 'Hidden on the roof of the tallest tower in Luma Heights, to the east', note: 4 },
     controls: ['Repulsor Blasts: trigger (either hand) fires that hand\'s palm cannon (hold to keep firing). Each hand has its own crosshair, which only you see', 'In the air every shot is three bolts instead of one', 'Repulsor Blasts fire 30% faster and hit 15% harder in the air', 'Grip, then Trigger on one hand: Repulsor Flight (charges, then launches you up). Do it again in the air and the boost throws you forward, the way you are looking', 'Landing after a flight sends out a small energy shockwave', 'Hold Grip in the air after a boost: Hover (uses the energy bar; it refills on the ground or after a pause)',
       'Missile Barrage (ultimate): put your hands close together, hold both grips and both triggers; the big crosshair charges, and when it turns red, thrust both hands forward', 'Passive: energy refills fast on the ground'],
     palettes: [pal('Crimson', 0xc41e2a, 0xd9dfe8, 0x38b6ff, 0)], // (0.25: one palette, as with the other heroes whose body is a painted model; the three recolours could not repaint it)
@@ -94,7 +94,7 @@ export const HEROES = {
     look: 'golem sh:rocks emb:quake glove:stone cracks bulk:1.7 hands:1.3', colors: { suit: 0x6a5e55, trim: 0x463d37, glow: 0xff7a2a },
     blurb: 'A walking mountain with magma for blood. Every jump cracks the street and every punch moves a car. The more he gets hit, the angrier and stronger he gets.',
     stats: { hp: 180, energy: 100, dmg: 1.05 }, spirit: { rarity: 'legendary', source: 'boss', hint: 'Sealed inside the Foundry Titan. Defeat the boss to free it', note: 2 },
-    move: { kit: 'leap', loco: { jumpMul: 1.45, maxJump: 11 } }, basic: { t: 'none', melee: 2.0, el: 'earth' },
+    move: { kit: 'leap', loco: { jumpMul: 1.6, maxJump: 12.5 } }, basic: { t: 'none', melee: 2.0, el: 'earth' },
     noButtons: true, s: [], u: { n: 'Gamma Overload', t: 'quake', el: 'earth' }, p: { n: 'Unstoppable Rage', t: 'fury' }, // (0.20: the player's names; the id and the save stay 'earthshatter')
     controls: ['Push off the ground: huge jumps. Crouch for real + both grips, then let go: giant leap', 'Crushing Fists: hold a trigger and punch; a shockwave rolls ahead of your fist. Hits build rage',
       'Gamma Clap: hold both triggers (no grips) and clap your hands together: a pressure wave ahead, harder the closer they are. A full rage meter makes it far stronger',
@@ -140,7 +140,7 @@ export const HEROES = {
   razorback: {
     id: 'razorback', name: 'Razorback', title: 'The Feral Tusk', role: 'Melee / Sustain', align: 'antihero',
     look: 'boar acc:mane sh:spikes emb:fang glove:talons pat:6 bulk:1.15', colors: { suit: 0x6b3a26, trim: 0xe8dcc0, glow: 0xff4b3a },
-    blurb: 'A tusked brawler with bone talons on every finger. Climbs anything, never stays down for long, and turns into a blur of claws when cornered.',
+    blurb: 'A tusked brawler with three hooked bone claws on each hand. Climbs anything, never stays down for long, and turns into a blur of claws when cornered.',
     stats: { hp: 130, energy: 105, dmg: 1 }, spirit: { rarity: 'rare', source: 'enemies', hint: 'Wild spirit: it sometimes breaks free from defeated enemies (brutes most often)', note: 3 },
     move: { kit: 'crawl', loco: { jumpMul: 1.3, maxJump: 9, cling: true } }, basic: { t: 'talons', dmg: 20, el: 'force' },
     noButtons: true, s: [], u: { n: 'Berserker Unleashed', t: 'frenzy' }, p: { n: 'Healing Factor', t: 'momentum' }, // (0.20: the player's names)
