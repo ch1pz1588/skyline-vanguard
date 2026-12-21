@@ -118,7 +118,7 @@ await H.t.page.reload(); await H.t.page.waitForFunction(() => window.__SV && win
 await hv(() => { for (const sel of ['main', '.veil']) { const el = document.querySelector(sel); if (el) el.style.display = 'none'; } window.__SV.game.settings.set('unlockAll', true); });
 const btn = (id) => hv((id) => { const p = window.__SV.game.hub.con; p.refresh && p.refresh(); const b = p.buttons.find((q) => q.id === id); return b ? { enabled: b.enabled !== false, label: b.label || b.text || '' } : null; }, id);
 const trees = {}; let allOk = true; const bad = [];
-for (const id of ['threadrunner', 'aetherion', 'tempestforge', 'earthshatter', 'bastion', 'razorback', 'redline', 'dealer']) {
+for (const id of ['threadrunner', 'aetherion', 'tempestforge', 'earthshatter', 'bastion', 'razorback', 'redline', 'dealer', 'riftrunner', 'mysticwarden', 'chaosweaver', 'shadowclaw', 'chaosmerc', 'voidfang', 'infernowraith']) {
   await hv((id) => { const S = window.__SV; S.hub(id); S.game.hero.prof.sp = 0; S.game.hero.prof.skills = {}; S.game.hero.mods = S.game.hero.computeMods(); }, id); await H.inj(); await H.step(5); await H.click('hub.con', 'tabSkills');
   const defs = await hv(() => window.__SV.game.hero.def.skills.map((s) => ({ id: s.id, req: s.req, cost: s.cost, max: s.max, mods: s.mods })));
   const first = defs[0], child = defs.find((s) => s.req.length);
@@ -135,7 +135,7 @@ for (const id of ['threadrunner', 'aetherion', 'tempestforge', 'earthshatter', '
   const ok = noPts && !noPts.enabled && r0 === 0 && avail && avail.enabled && (!child || (locked && !locked.enabled && rl === 0)) && ranksOk && modsOk && got.sp === 40 - spent && got.chips < chips0 && got.tab === 'Skills';
   trees[id] = { skills: defs.length, bought: Object.keys(got.ranks).length, spLeft: got.sp, chips: chips0 - got.chips }; if (!ok) { allOk = false; bad.push({ id, noPts, r0, avail, locked, rl, ranksOk, modsOk, got, want, spent }); }
 }
-check('skill trees, bought with the controller at the HQ console, all eight heroes: with no points a skill\'s button is off and pressing it buys nothing; with points the first skill is on and one that needs another first is off and cannot be bought; then every skill in the tree is bought in order (one rank each): each is recorded, points and chips are taken, and the hero has exactly the effects the tree says, the 0.27.4 ones included',
+check('skill trees, bought with the controller at the HQ console, all fifteen heroes (0.28): with no points a skill\'s button is off and pressing it buys nothing; with points the first skill is on and one that needs another first is off and cannot be bought; then every skill in the tree is bought in order (one rank each): each is recorded, points and chips are taken, and the hero has exactly the effects the tree says, the 0.27.4 ones included',
   allOk, J(allOk ? trees : bad.slice(0, 2)));
 // saved: after the page is loaded again the ranks are still there and the hero still has the effects; RESPEC gives everything back
 await H.t.page.reload(); await H.t.page.waitForFunction(() => window.__SV && window.__SV.ready, null, { timeout: 120000 });

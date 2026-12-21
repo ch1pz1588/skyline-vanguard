@@ -93,25 +93,33 @@ void main() {
     float fh = 3.6, sp = style < 0.5 ? 2.6 : style < 1.5 ? 3.2 : style < 2.5 ? 1.6 : 3.0;
     vec2 cell = vec2(floor(u / sp), floor(vWorld.y / fh)), f = vec2(fract(u / sp), fract(vWorld.y / fh));
     float win, frame; vec3 wall = col, trimC;
+    // 0.28: window edges are as soft as one pixel, so a far wall settles to its average instead of shimmering as your head moves
+    vec2 fw = vec2(fwidth(u / sp), fwidth(vWorld.y / fh)) * 0.75 + 1e-5;
+#define BOXM(dx, hx, dy, hy) ((1.0 - smoothstep((hx) - fw.x, (hx) + fw.x, (dx))) * (1.0 - smoothstep((hy) - fw.y, (hy) + fw.y, (dy))))
     if (style < 0.5) {                               // brick: tall windows, white frames, stone lintels
       float wx = abs(f.x - 0.5), wy = abs(f.y - 0.5);
-      win = step(wx, 0.16) * step(wy, 0.27);
-      frame = step(wx, 0.2) * step(wy, 0.31) * (1.0 - win) + step(wx, 0.24) * step(abs(f.y - 0.85), 0.04);
+      win = BOXM(wx, 0.16, wy, 0.27);
+      frame = BOXM(wx, 0.2, wy, 0.31) * (1.0 - win) + BOXM(wx, 0.24, abs(f.y - 0.85), 0.04);
       wall = brick(wall, u, vWorld.y); trimC = vec3(0.92, 0.9, 0.84) * L;
     } else if (style < 1.5) {                        // stone office: wide windows with a mullion, a ledge at every floor
       float wx = abs(f.x - 0.5), wy = abs(f.y - 0.52);
-      win = step(wx, 0.37) * step(wy, 0.26);
-      frame = step(wx, 0.4) * step(wy, 0.29) * (1.0 - win) + win * step(abs(f.x - 0.5), 0.015) + step(f.y, 0.07);
+      win = BOXM(wx, 0.37, wy, 0.26);
+      frame = BOXM(wx, 0.4, wy, 0.29) * (1.0 - win) + win * (1.0 - smoothstep(0.015 - fw.x, 0.015 + fw.x, abs(f.x - 0.5))) + (1.0 - smoothstep(0.07 - fw.y, 0.07 + fw.y, f.y));
       wall *= 0.95 + 0.07 * hash(floor(vec2(u / 1.6, vWorld.y / 0.9))); trimC = (vCol * 1.12 + 0.05) * L;
     } else if (style < 2.5) {                        // glass curtain wall: thin mullions, opaque spandrels
-      win = (1.0 - step(f.y, 0.18)) * (1.0 - max(step(f.x, 0.05), step(0.95, f.x)));
+      win = smoothstep(0.18 - fw.y, 0.18 + fw.y, f.y) * smoothstep(0.05 - fw.x, 0.05 + fw.x, f.x) * (1.0 - smoothstep(0.95 - fw.x, 0.95 + fw.x, f.x));
       frame = 1.0 - win; trimC = wall; glass *= vec3(0.86, 0.97, 1.05);
     } else {                                         // headquarters: blue glass between bright fins
-      win = (1.0 - step(f.x, 0.08)) * (1.0 - step(f.y, 0.1));
+      win = smoothstep(0.08 - fw.x, 0.08 + fw.x, f.x) * smoothstep(0.1 - fw.y, 0.1 + fw.y, f.y);
       frame = 1.0 - win; trimC = vec3(0.86, 0.93, 1.0) * L; glass *= vec3(0.72, 0.9, 1.2);
     }
+    // 0.28: windows sit back in the wall (a shadow under the lintel and down one side), and masonry is stained under every sill
+    float recess = 1.0, streakM = 0.0;
+    if (style < 0.5) { recess = (1.0 - 0.45 * smoothstep(0.69, 0.77, f.y)) * (1.0 - 0.28 * smoothstep(0.41, 0.34, f.x)); streakM = step(abs(f.x - 0.5), 0.2) * smoothstep(0.0, 0.19, f.y) * step(f.y, 0.19); }
+    else if (style < 1.5) { recess = (1.0 - 0.45 * smoothstep(0.70, 0.78, f.y)) * (1.0 - 0.28 * smoothstep(0.2, 0.13, f.x)); streakM = step(abs(f.x - 0.5), 0.4) * smoothstep(0.07, 0.23, f.y) * step(f.y, 0.23); }
+    wall *= 1.0 - 0.24 * streakM * clamp(1.0 - fwidth(u) / 0.14, 0.0, 1.0) * hash(vec2(floor(u / 0.16), cell.y * 7.0 + 3.0));
     float h = hash(cell + vSeed.xz * 0.37 + vSeed.y * 0.11);
-    vec3 dayG = glass * (0.84 + 0.3 * h);
+    vec3 dayG = glass * (0.84 + 0.3 * h) * recess;
     if (style < 1.5) {
       dayG = mix(dayG, vec3(0.86, 0.8, 0.68) * L * 0.85, step(0.84, h) * 0.9);   // blinds down
       dayG = mix(dayG, vec3(0.06, 0.07, 0.09), step(h, 0.07) * 0.7);              // a window left open

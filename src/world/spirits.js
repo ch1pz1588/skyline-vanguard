@@ -68,6 +68,7 @@ export class Spirits {
     const g = this.g, C = g.cityData, blds = C.boxes.filter((b) => b.kind === 'bld' && !b.gone);
     switch (id) {
       case 'threadrunner': return new THREE.Vector3(LANDMARKS.launch.x + 5.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z - 3.5); // at gorilla head height
+      case 'riftrunner': case 'mysticwarden': case 'chaosweaver': case 'shadowclaw': case 'chaosmerc': case 'voidfang': case 'infernowraith': { const k = HERO_IDS.indexOf(id) - 8; return new THREE.Vector3(LANDMARKS.launch.x - 3.5 + k * 1.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z + 3.5); } // 0.28: the seven new spirits, in a row along one side of the launch pad
       case 'dealer': return new THREE.Vector3(LANDMARKS.launch.x - 5.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z - 3.5); // on the HQ roof with the other starting spirits (0.26)
       case 'redline': return new THREE.Vector3(LANDMARKS.launch.x - 5.5, CITY.HQ_ROOF + 1.0, LANDMARKS.launch.z + 3.5); // across the launch pad from the first spirit
       case 'aetherion': { // the roof of the tallest tower in Luma Heights (off-centre if a spire sits in the middle)
@@ -83,7 +84,7 @@ export class Spirits {
   }
   /** Make the world match the save: city spirits you haven't picked up, spirits you found but haven't placed, the shrine's sockets. */
   refresh() {
-    for (const id of LIVE_SPIRITS) if (!Save.data.found[id] && !this.orbOf(id)) this.makeOrb(id, 'world', this.placeFor(id), { pillar: HEROES[id].spirit.source !== 'secret' });
+    for (const id of LIVE_SPIRITS) if (!Save.data.found[id] && !this.orbOf(id)) this.makeOrb(id, 'world', this.placeFor(id), { pillar: HEROES[id].spirit.source !== 'secret' && HERO_IDS.indexOf(id) < 8 }); // (0.28: the seven new spirits stand in a row on the HQ roof: no beacon each)
     for (const id of Save.unplaced()) if (!this.orbOf(id, ['world', 'free', 'follow', 'held'])) this.makeOrb(id, 'free', this.shrine.arrival(id), { k: FOLLOW_K });
     this.shrine.sync();
   }
@@ -204,6 +205,7 @@ export class Spirits {
       o.ringA.rotation.set(o.t * 0.9, o.t * 0.6, 0); o.ringB.rotation.set(-o.t * 0.7, 0, o.t * 1.1); if (o.ringC) o.ringC.rotation.set(o.t * 1.6, -o.t * 1.2, o.t * 0.4); o.core.scale.setScalar(1 + Math.sin(o.t * 5) * 0.15);
       const d = o.pos.distanceTo(head);
       if (o.pillar) { o.pillar.material.opacity = Math.min(0.16, 0.04 + d / 900); o.pillar.visible = d > 6; }
+      else if (o.state === 'world') o.root.visible = d < 90; // (0.28: a spirit with no beacon is not drawn from further off than you could make it out)
       if (!o.root.visible) continue;
       // the ghost of the hero inside, only when you are close enough to see it
       // (0.27.4: the ghost is a whole hero model, about 15,000 triangles and a dozen draw calls. It used to be built for every spirit within 70 m,

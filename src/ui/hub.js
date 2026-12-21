@@ -82,10 +82,13 @@ export class Hub {
   tMap(p) { this.g.drawMapPage(p, 24, 190, 1488, 660, 'cm'); }
   tCollection(p) {
     const g = this.g, all = Settings.get('unlockAll'), found = Save.collected().length;
-    p.text(`Spirits in your shrine: ${found} / ${HERO_IDS.length}`, 36, 214, { size: 36, weight: 700, color: THEME.gold, maxW: 640 }); p.bar(690, 196, 200, 26, found / HERO_IDS.length, THEME.gold);
+    p.text(`Spirits in your shrine: ${found} / ${HERO_IDS.length}`, 36, 214, { size: 30, weight: 700, color: THEME.gold, maxW: 330 }); p.bar(380, 196, 190, 26, found / HERO_IDS.length, THEME.gold);
     p.text('Grab spirits, carry them home and set them in the Spirit Shrine (left of this console). Hold one and pull the trigger to transform.', 36, 254, { size: 24, color: THEME.dim, maxW: 860 });
     const wide = FORM_IDS.length > 8, per = wide ? 5 : 4, cw = wide ? 171 : 206, step = wide ? 177 : 218; // (0.26: nine forms: five to a row, narrower cards)
-    FORM_IDS.forEach((id, k) => {
+    // 0.28: sixteen forms: ten to a page, and a button to turn the page
+    const pages = Math.ceil(FORM_IDS.length / 10); this.cpg = Math.min(this.cpg || 0, pages - 1);
+    if (pages > 1) p.btn('hcpage', 600, 196, 290, 50, `MORE HEROES  ${this.cpg + 1} / ${pages}  >`, () => { this.cpg = ((this.cpg || 0) + 1) % pages; }, { size: 28 });
+    FORM_IDS.slice(this.cpg * 10, this.cpg * 10 + 10).forEach((id, k) => {
       const d = HEROES[id], h = Save.hero(id), col = k % per, row = Math.floor(k / per), x = 24 + col * step + (row && FORM_IDS.length < 8 ? 109 : 0), y = 284 + row * 262, sel = this.heroSel === id, cur = Save.data.form === id, open = Save.isUnlocked(id, all);
       p.btn('hc' + id, x, y, cw, 248, '', () => { this.heroSel = id; this.setAvatar(); }, { sel, fill: sel ? '#26438c' : open ? THEME.panel : '#0b0f1e' });
       if (open) { p.rect(x + 10, y + 10, cw - 20, 120, hex(d.colors.suit), 14, hex(d.colors.glow), 3); p.rect(x + 10, y + 96, cw - 20, 34, hex(d.colors.trim), 0); p.ctx.beginPath(); p.ctx.arc(x + cw / 2, y + 62, 22, 0, 6.283); p.ctx.fillStyle = hex(d.colors.glow); p.ctx.fill(); }

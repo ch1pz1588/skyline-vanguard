@@ -47,6 +47,7 @@ import { Gestures } from '../core/gestures.js';
 import { HERO_IDS, FORM_IDS, HEROES } from '../data/heroes.js';
 import { Destruction } from '../world/destruct.js';
 import { Civilians } from '../world/civilians.js';
+import { ultSignature } from '../heroes/ultfx.js';
 
 export class Game {
   constructor(canvas, opts = {}) {
@@ -225,6 +226,7 @@ export class Game {
     const marks = [];
     for (const m of MISSIONS) { const at0 = m.site || m.at, at = at0 && m.kind === 'training' ? [at0[0] + 30, at0[1] + 30] : at0; if (!at || Math.abs(at[0]) > E || Math.abs(at[1]) > E) continue; const mx = sx(at[0]), my = sy(at[1]), on = m.id === act, big = m.kind === 'boss', col = m.kind === 'defend' ? '#5cd6ff' : m.kind === 'boss' ? '#ff7a1a' : m.kind === 'eliminate' || m.kind === 'heist' || m.kind === 'clear' ? '#ff5a4a' : '#ffd24a';
       if (on) { c.beginPath(); c.arc(mx, my, big ? 25 : 21, 0, 6.283); c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.stroke(); }
+      if (m.hard) { c.save(); c.setLineDash([5, 4]); c.beginPath(); c.arc(mx, my, big ? 30 : 20, 0, 6.283); c.strokeStyle = '#ff2a4a'; c.lineWidth = 3; c.stroke(); c.restore(); } // (0.28: a hard quest has a broken red ring round its marker)
       if (big) { c.beginPath(); for (let k = 0; k < 4; k++) { const a = k * 1.5708; c.lineTo(mx + Math.sin(a) * 19, my - Math.cos(a) * 19); } c.closePath(); c.fillStyle = '#060a16'; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); } // (boss quests: a diamond, not a circle)
       else { c.beginPath(); c.arc(mx, my, 14, 0, 6.283); c.fillStyle = '#060a16'; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); }
       c.beginPath(); c.arc(mx, my, 0.01, 0, 6.283); c.fillStyle = '#060a16'; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 3; c.lineCap = 'round';
@@ -404,11 +406,11 @@ export class Game {
     } else { this.tfHold = 0; this.tfFired = false; }
     if (this.mode === 'world' && rig.head.y < -150) this.respawn(); // fell out of the world
     if (!this.paused) {
-      this.player.inputBlocked = this.menuOpen; if (!this.menuOpen) this.turn(rdt);
+      { const free = this.menuOpen && this.inSquad; this.player.inputBlocked = this.menuOpen && !free; if (!this.menuOpen || free) this.turn(rdt); } // (0.28: in a squad your menu does not stop the world, and it does not stop you moving either. Attacks stay off while it is open: hero.update and combat.melee check menuOpen)
       this.spirits && this.spirits.preUpdate(dt); // grabbing and holding spirits (a busy hand gives the hero no input)
       this.dex.preUpdate(); // Y: the hero tablet
       this.sizeTick(rdt); P.update(rdt); rig.finishMove(inp);
-      this.gestures.update(rdt); this.fx.scope++; try { this.hero.update(dt); } finally { this.fx.scope--; } this.combat.melee(dt);
+      { const u0 = P.ult; this.gestures.update(rdt); this.fx.scope++; try { this.hero.update(dt); if (u0 >= 100 && P.ult < 50 && !this.hero.def.noUlt && ultSignature(this, this.hero)) this.ultSigs = (this.ultSigs || 0) + 1; } finally { this.fx.scope--; } } this.combat.melee(dt); // (0.28: a full meter spent this frame is an ultimate starting: its opening signature)
       this.enemies.update(dt); this.projectiles.update(dt); this.destruct && this.destruct.update(dt);
       this.missions && this.missions.update(dt); this.activities && this.activities.update(dt); this.civs && this.civs.update(dt);
       this.spirits && this.spirits.update(dt);

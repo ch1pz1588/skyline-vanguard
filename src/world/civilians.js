@@ -48,13 +48,18 @@ export class Civ extends Enemy {
       back = clamp((this.line - lat) * 0.8, -1, 1) * run * 0.6; if (ax) { wx = this.dirn * run; wz = back; } else { wz = this.dirn * run; wx = back; }
     }
     else {
-      const ax = this.axis === 'x', along = ax ? this.pos.x : this.pos.z, lat = ax ? this.pos.z : this.pos.x, corr = clamp((this.line - lat) * 1.2, -1, 1);
+      if (this.dodgeT > 0) { this.dodgeT -= dt; if (this.dodgeT <= 0) this.dodge = 0; }
+      const ax = this.axis === 'x', along = ax ? this.pos.x : this.pos.z, lat = ax ? this.pos.z : this.pos.x, corr = clamp((this.line + (this.dodge || 0) - lat) * 1.2, -1, 1);
       if (Math.abs(along) > 318) this.dirn = -Math.sign(along);
       const c = Math.round((along - 36) / 72) * 72 + 36; // the crossing street nearest ahead or behind: sometimes take it
       if (Math.abs(along - c) < 1.2) { if (this.lastC !== c) { this.lastC = c; if (Math.random() < 0.35) { this.axis = ax ? 'z' : 'x'; this.line = c + (Math.random() < 0.5 ? SIDE : -SIDE); this.dirn = Math.random() < 0.5 ? 1 : -1; this.turns = (this.turns || 0) + 1; } } } else if (Math.abs(along - c) > 3) this.lastC = null;
       this.pauseT -= dt; if (this.pauseT < -rand(8, 16)) this.pauseT = rand(0.8, 2.5); // stops to look about now and then
       const sp = this.pauseT > 0 ? 0 : this.pace; if (ax) { wx = this.dirn * sp; wz = corr * sp; } else { wz = this.dirn * sp; wx = corr * sp; }
-      this.chk -= dt; if (this.chk <= 0) { this.chk = 2.5; if (sp > 0 && this.pos.distanceTo(this.chkAt) < 0.6) this.dirn = -this.dirn; this.chkAt.copy(this.pos); } // something is in the way: go back the other way
+      // 0.28: something is in the way (a lamp post, a bus shelter, a parked wreck). First step round it, on one side then the other; then turn back; and if it is
+      // still stuck after that it is taken away and another walks in somewhere else. (Before, it only turned round, and could pace between two obstacles for good.)
+      this.chk -= dt; if (this.chk <= 0) { this.chk = 2; if (sp > 0 && this.pos.distanceTo(this.chkAt) < 0.5) { this.stuck = (this.stuck || 0) + 1; this.stuckTotal = (this.stuckTotal || 0) + 1;
+          if (this.stuck <= 2) { this.dodge = (this.stuck === 1 ? 1 : -1) * (this.dodgeSide || (this.dodgeSide = Math.random() < 0.5 ? 1 : -1)) * 1.3; this.dodgeT = 4; } else if (this.stuck === 3) { this.dirn = -this.dirn; this.dodge = 0; } else { this.alive = false; this.gaveUp = true; }
+        } else this.stuck = 0; this.chkAt.copy(this.pos); }
     }
     if (wx || wz) this.faceYaw(wx, wz, 6, dt);
     const k = 1 - Math.exp(-7 * dt); this.vel.x += (wx - this.vel.x) * k; this.vel.z += (wz - this.vel.z) * k; this.vel.y = 0;

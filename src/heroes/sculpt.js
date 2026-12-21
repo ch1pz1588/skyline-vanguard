@@ -51,6 +51,14 @@ export function eyeLayout(look, mk) {
   if (look.storm) return { x: 0.03, y: 0.004, kind: 'eye', w: 0.03, h: 0.012, tilt: 0.3, fire: true };
   if (look.golem) return { x: 0.035, y: 0.007, kind: 'eye', w: 0.032, h: 0.0145, tilt: 0.28, fire: true };
   if (look.boar) return { x: 0.035, y: 0.009, kind: 'eye', w: 0.033, h: 0.0155, tilt: 0.3, human: true, iris: 0xffb040 };
+  // 0.28: the seven new heroes
+  if (look.rift) return { x: 0.034, y: 0.006, kind: 'eye', w: 0.036, h: 0.012, tilt: 0.5, fire: true };
+  if (look.warden) return { x: 0.034, y: 0.008, kind: 'eye', w: 0.03, h: 0.011, tilt: 0.1, fire: true };
+  if (look.weaver) return { x: 0.034, y: 0.009, kind: 'eye', w: 0.034, h: 0.016, tilt: 0.34, human: true, iris: 0xff2a4a };
+  if (look.lynx) return { x: 0.038, y: 0.012, kind: 'eye', w: 0.034, h: 0.018, tilt: 0.45, human: true, iris: 0xffb02e };
+  if (look.merc) return { x: 0.033, y: 0.006, kind: 'hex', w: 0.04, h: 0.018, tilt: 0.0 };
+  if (look.voidf) return { x: 0.04, y: 0.02, kind: 'eye', w: 0.036, h: 0.013, tilt: 0.6, fire: true };
+  if (look.wraith) return { x: 0.03, y: 0.004, kind: 'eye', w: 0.028, h: 0.016, tilt: 0.2, fire: true };
   return { x: 0.035, y: 0.011, kind: 'lens', w: 0.042, h: 0.024, tilt: 0.3, frame: true };
 }
 /** A face: cranium, jaw, chin, cheekbones, brow, nose, ears, eye sockets and (optionally) lips. o.m / o.low = regions of the upper / lower face. */
@@ -111,6 +119,54 @@ function heroHead(look, P, giant) {
     faceBase(h, add, { m: 'mask', low: 'skin', socket: 'dark', jaw: 1.1, mouth: true });
     add(h.E([0, 0.04, 0.016], [0.091, 0.092, 0.1], 0.014, 'mask'));
     add(h.E([0.072, -0.034, -0.026], [0.016, 0.04, 0.03], 0.016, 'hair', { mir: true }));
+  } else if (look.rift) { // Rift Runner: a smooth cowl with a pale face plate, two long fins swept back from the temples and a glowing crest between them
+    faceBase(h, add, { socket: false, nose: 0.55 });
+    add(h.E([0, 0.034, 0.022], [0.092, 0.102, 0.106], 0.014, 'suit'));
+    add(h.E([0, -0.022, -0.074], [0.058, 0.066, 0.04], 0.014, 'mask'));
+    for (const sd of [-1, 1]) { add(h.C([sd * 0.072, 0.052, 0.0], [sd * 0.108, 0.118, 0.19], 0.024, 0.004, 0.014, 'trim')); add(h.C([sd * 0.082, 0.0, 0.02], [sd * 0.1, 0.03, 0.13], 0.014, 0.003, 0.01, 'trim')); }
+    add(h.C([0, 0.118, -0.03], [0, 0.142, 0.17], 0.013, 0.003, 0.012, 'glow'));
+  } else if (look.warden) { // Mystic Warden: a deep rounded hood over a smooth mask, and a ring of light standing behind the head
+    add(h.E([0, 0.03, 0.03], [0.108, 0.118, 0.12], 0.02, 'cape'));
+    add(h.E([0, -0.012, -0.1], [0.07, 0.088, 0.07], 0.016, 'cape', { sub: true }));
+    faceBase(h, add, { m: 'trim2', low: 'trim2', socket: 'dark', nose: 0.6 });
+    add(h.E([0, 0.062, -0.07], [0.016, 0.022, 0.012], 0.006, 'glow'));                    // a gem set in the brow
+    for (let k = 0; k < 16; k++) { const a0 = k / 16 * 6.2832, a1 = (k + 1) / 16 * 6.2832, R = 0.19; add(h.C([Math.cos(a0) * R, 0.03 + Math.sin(a0) * R, 0.135], [Math.cos(a1) * R, 0.03 + Math.sin(a1) * R, 0.135], 0.008, 0.008, 0.004, 'glow')); }
+    for (let k = 0; k < 4; k++) { const a0 = k / 4 * 6.2832 + 0.785; add(h.C([Math.cos(a0) * 0.19, 0.03 + Math.sin(a0) * 0.19, 0.135], [Math.cos(a0) * 0.235, 0.03 + Math.sin(a0) * 0.235, 0.135], 0.009, 0.003, 0.004, 'trim')); }
+  } else if (look.weaver) { // Chaos Weaver: an open face, long hair swept to one side and down her back, three shards of light floating over her brow
+    faceBase(h, add, { m: 'skin', low: 'skin', socket: 'skin', jaw: 0.88, nose: 0.8, brow: 0.012, mouth: true });
+    add(h.E([0, 0.052, 0.024], [0.094, 0.088, 0.104], 0.016, 'hair'));
+    add(h.E([0.05, 0.03, -0.05], [0.05, 0.06, 0.04], 0.02, 'hair'));                       // a sweep of hair across one temple
+    add(h.C([0.03, 0.0, 0.085], [0.07, -0.23, 0.1], 0.06, 0.03, 0.03, 'hair')); add(h.C([-0.04, 0.0, 0.085], [-0.05, -0.2, 0.11], 0.055, 0.026, 0.03, 'hair'));
+    add(h.C([0.086, 0.02, 0.0], [0.1, -0.17, 0.02], 0.026, 0.012, 0.016, 'hair'));
+    for (let k = -1; k <= 1; k++) add(h.C([k * 0.04, 0.132 - Math.abs(k) * 0.012, -0.06], [k * 0.05, 0.178 - Math.abs(k) * 0.03, -0.066], 0.011, 0.002, 0.003, 'glow'));
+  } else if (look.lynx) { // Shadowclaw: the head of a pale mountain cat: fur all over, a short muzzle, low round ears set wide with dark tips, a ruff along the jaw, a dark stripe over the crown
+    faceBase(h, add, { m: 'fur', low: 'fur', socket: 'dark', nose: 0.75, jaw: 1.08 });
+    add(h.E([0, 0.03, 0.016], [0.092, 0.094, 0.103], 0.016, 'fur'));
+    add(h.E([0, -0.04, -0.086], [0.04, 0.03, 0.034], 0.018, 'fur')); add(h.E([0, -0.022, -0.118], [0.012, 0.008, 0.008], 0.004, 'dark')); // muzzle and nose
+    add(h.C([0, 0.11, -0.05], [0, 0.09, 0.1], 0.02, 0.016, 0.012, 'suit'));                 // the stripe
+    for (const sd of [-1, 1]) { add(h.C([sd * 0.07, 0.07, 0.02], [sd * 0.118, 0.135, 0.03], 0.036, 0.02, 0.018, 'fur')); add(h.E([sd * 0.124, 0.146, 0.03], [0.016, 0.018, 0.012], 0.006, 'suit'));
+      add(h.C([sd * 0.06, -0.03, -0.03], [sd * 0.125, -0.075, 0.0], 0.032, 0.008, 0.016, 'fur')); add(h.C([sd * 0.06, -0.05, -0.03], [sd * 0.105, -0.115, 0.0], 0.026, 0.006, 0.014, 'fur')); add(h.E([sd * 0.062, 0.046, -0.07], [0.012, 0.03, 0.008], 0.006, 'suit')); }
+  } else if (look.merc) { // Chaos Mercenary: a round helmet, one side in a second colour, a dark visor band, a fan crest from brow to nape and a knotted bandana behind
+    add(h.E([0, 0.022, 0.01], [0.094, 0.106, 0.104], 0.012, 'suit'));
+    add(h.E([0, -0.04, -0.046], [0.07, 0.056, 0.06], 0.02, 'suit'));
+    add(h.E([-0.036, 0.02, 0.008], [0.064, 0.11, 0.108], 0.008, 'trim'));                 // the left half, in the second colour
+    add(h.E([0, 0.006, -0.066], [0.082, 0.026, 0.044], 0.008, 'dark'));
+    for (let k = 0; k < 7; k++) { const a = -0.9 + k * 0.42; add(h.C([0, 0.024 + 0.1 * Math.cos(a), 0.01 + 0.1 * Math.sin(a)], [0, 0.024 + (0.165 - Math.abs(k - 3) * 0.012) * Math.cos(a), 0.01 + (0.165 - Math.abs(k - 3) * 0.012) * Math.sin(a)], 0.012, 0.004, 0.006, 'trim2')); }
+    add(h.C([0.03, 0.0, 0.1], [0.07, -0.1, 0.16], 0.016, 0.006, 0.008, 'trim2')); add(h.C([0.01, 0.0, 0.1], [0.02, -0.13, 0.15], 0.014, 0.005, 0.008, 'trim2'));
+  } else if (look.voidf) { // Voidfang: no face. A heavy smooth dome sunk between the shoulders, a crown of back-curving horns of its own flesh, tusks up from the jaw
+    add(h.E([0, 0.01, 0.0], [0.108, 0.1, 0.112], 0.03, 'suit'));
+    add(h.E([0, -0.05, -0.04], [0.086, 0.05, 0.07], 0.03, 'suit'));
+    add(h.E([0, -0.03, -0.106], [0.05, 0.012, 0.02], 0.006, 'dark', { sub: true }));       // the mouth: a dark seam
+    for (const sd of [-1, 1]) { add(h.C([sd * 0.03, -0.045, -0.1], [sd * 0.038, 0.0, -0.118], 0.008, 0.002, 0.003, 'trim'));
+      add(h.C([sd * 0.05, 0.08, 0.0], [sd * 0.1, 0.19, 0.1], 0.026, 0.004, 0.014, 'suit')); add(h.C([sd * 0.085, 0.03, 0.03], [sd * 0.17, 0.09, 0.14], 0.022, 0.004, 0.014, 'suit'));
+      add(h.E([sd * 0.1, 0.19, 0.1], [0.008, 0.012, 0.008], 0.004, 'glow')); add(h.E([sd * 0.17, 0.09, 0.14], [0.008, 0.01, 0.008], 0.004, 'glow')); }
+    add(h.C([0, 0.1, 0.02], [0, 0.2, 0.15], 0.026, 0.004, 0.014, 'suit')); add(h.E([0, 0.2, 0.15], [0.008, 0.012, 0.008], 0.004, 'glow'));
+  } else if (look.wraith) { // Inferno Wraith: an iron lantern for a head. Thick bars round a burning core, an iron cap with a ring, fire standing out of the top
+    add(h.E([0, 0.0, 0.0], [0.07, 0.082, 0.07], 0.008, 'glow'));
+    for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * 6.2832, x = Math.cos(a) * 0.09, z = Math.sin(a) * 0.09; add(h.C([x, -0.09, z], [x, 0.09, z], 0.012, 0.012, 0.004, 'trim')); }
+    add(h.R([0, -0.092, 0], 0.092, 0.092, 0.018, 0.006, 'trim')); add(h.R([0, 0.092, 0], 0.092, 0.092, 0.018, 0.006, 'trim')); add(h.E([0, -0.108, 0], [0.085, 0.02, 0.085], 0.006, 'trim'));
+    add(h.E([0, 0.124, 0], [0.082, 0.034, 0.082], 0.008, 'trim')); add(h.R([0, 0.172, 0], 0.024, 0.024, 0.007, 0.003, 'trim2'));
+    for (const q of [[0.03, 0.23, -0.02, 0.018], [-0.035, 0.26, 0.01, 0.016], [0.0, 0.3, 0.03, 0.014], [0.04, 0.2, 0.04, 0.014]]) add(h.C([q[0] * 0.6, 0.15, q[2] * 0.6], [q[0], q[1], q[2]], q[3], 0.002, 0.006, 'glow'));
   } else faceBase(h, add, { socket: false });
   return { prims: L, hs };
 }
@@ -133,7 +189,7 @@ function monkeyHead(P) {
  */
 function bodyPrims(P, bw, look, mk) {
   const L = list(), add = L.add; const sh = [P.sh[0], P.sh[1], 0], el = [P.el[0], P.el[1], 0.015], wr = [P.wr[0], P.wr[1], 0];
-  const giant = look.golem, slim = look.runner, B = bw, mus = giant ? 1.35 : slim ? 0.85 : 1;
+  const giant = look.golem, slim = look.runner || look.rift || look.weaver, B = bw, mus = giant ? 1.35 : look.voidf ? 1.25 : slim ? 0.85 : 1;
   if (mk) { // the monkey: a round furry gorilla bust with long arms
     add(E([0, 0.06, 0], [0.17, 0.1, 0.14], 0.06, 'fur')); add(E([0, 0.2, 0.01], [0.2, 0.15, 0.16], 0.07, 'fur')); add(E([0, 0.33, 0.01], [0.23, 0.13, 0.17], 0.07, 'fur'));
     add(E([0, 0.22, -0.11], [0.13, 0.13, 0.06], 0.05, 'face')); // the light chest and belly
@@ -158,7 +214,7 @@ function bodyPrims(P, bw, look, mk) {
   add(E([el[0] + (wr[0] - el[0]) * 0.28, el[1] + (wr[1] - el[1]) * 0.28, el[2]], [0.047 * B * mus, 0.055, 0.044 * mus], 0.03, 'glove', { mir: true }));
   add(RING([wr[0], wr[1] + 0.028, 0.002], 0.036 * B * mus, 0.034 * mus, 0.009, 0.008, 'cuff', { mir: true })); // cuff at the wrist
   // neck (enters the head from below)
-  add(C([0, 0.47, 0.012], [0, P.head + 0.03, 0.0], giant ? 0.085 : 0.052, giant ? 0.075 : 0.048, 0.05, giant ? 'skin' : look.storm ? 'dark' : look.knight ? 'coal' : look.boar ? 'skin' : 'suit'));
+  add(C([0, 0.47, 0.012], [0, P.head + 0.03, 0.0], giant ? 0.085 : 0.052, giant ? 0.075 : 0.048, 0.05, giant ? 'skin' : look.storm ? 'dark' : look.knight ? 'coal' : look.boar || look.weaver ? 'skin' : look.wraith ? 'trim' : look.lynx ? 'fur' : 'suit'));
   // belt and buckle (the giant wears trousers with a rope belt)
   if (giant) add(RING([0, 0.08, 0.0], 0.152 * B, 0.112 * B, 0.024, 0.02, 'belt'));
   else { add(RING([0, 0.068, 0.0], 0.138 * B, 0.1 * B, 0.02, 0.012, 'belt')); add(E([0, 0.068, -0.118 * B], [0.034, 0.026, 0.012], 0.006, 'buckle')); }
@@ -176,6 +232,34 @@ function bodyPrims(P, bw, look, mk) {
     add(E([0, 0.058, -0.128 * B], [0.052, 0.082, 0.015], 0.006, 'buckle'));                                      // the knot-work plate hanging from the belt
   }
   if (look.runner) add(RING([0, 0.49, 0.0], 0.072, 0.068, 0.024, 0.03, 'trim')); // scarf
+  // 0.28: the seven new heroes
+  if (look.rift) { // a long tail from the small of his back, curling up to a curved blade; crossed straps for the two cutlasses
+    const T = [[0, 0.07, 0.1], [0, -0.01, 0.25], [0.05, -0.03, 0.4], [0.12, 0.07, 0.52], [0.16, 0.24, 0.56], [0.15, 0.4, 0.52]];
+    for (let k = 0; k < T.length - 1; k++) add(C(T[k], T[k + 1], 0.046 - k * 0.006, 0.04 - k * 0.006, 0.02, 'suit'));
+    add(E([0.15, 0.48, 0.5], [0.01, 0.1, 0.034], 0.006, 'trim')); add(E([0.15, 0.4, 0.52], [0.022, 0.022, 0.022], 0.006, 'glow'));
+    add(C([-0.13 * B, 0.44, -0.07 * B], [0.12 * B, 0.12, -0.1 * B], 0.014, 0.014, 0.008, 'trim')); add(C([0.13 * B, 0.44, -0.07 * B], [-0.12 * B, 0.12, -0.1 * B], 0.014, 0.014, 0.008, 'trim'));
+  }
+  if (look.warden) { // a wide mantle over the shoulders, a tall collar open at the front, a sash with a round clasp
+    add(E([sh[0] - 0.01, sh[1] + 0.035, 0.01], [0.115 * B, 0.05, 0.12 * B], 0.03, 'cape', { mir: true })); add(E([0, 0.43, 0.085 * B], [0.2 * B, 0.09, 0.08], 0.03, 'cape'));
+    add(RING([0, 0.51, 0.03], 0.1, 0.085, 0.03, 0.02, 'trim')); add(C([-0.11 * B, 0.44, -0.08 * B], [0.1 * B, 0.1, -0.1 * B], 0.022, 0.022, 0.01, 'trim')); add(E([0, 0.275, -0.115 * B], [0.034, 0.034, 0.014], 0.006, 'glow'));
+  }
+  if (look.weaver) { add(E([sh[0] - 0.02, sh[1] + 0.03, 0.0], [0.085 * B, 0.04, 0.09 * B], 0.025, 'cape', { mir: true })); add(RING([0, 0.492, 0.004], 0.07, 0.064, 0.016, 0.012, 'trim')); add(E([0, 0.43, -0.1 * B], [0.022, 0.03, 0.012], 0.006, 'glow')); }
+  if (look.lynx) { add(RING([0, 0.488, 0.012], 0.125 * B, 0.1 * B, 0.034, 0.03, 'fur')); for (let k = 0; k < 3; k++) add(E([sh[0] + 0.02, sh[1] + 0.02 - k * 0.05, -0.04 + k * 0.04], [0.02, 0.016, 0.02], 0.006, 'trim', { mir: true })); }
+  if (look.merc) { // a bandolier of pouches, one armoured shoulder, two sheaths crossed on his back
+    add(C([-0.13 * B, 0.45, -0.07 * B], [0.12 * B, 0.1, -0.1 * B], 0.02, 0.02, 0.008, 'trim2')); for (let k = 0; k < 4; k++) add(E([-0.09 * B + k * 0.06 * B, 0.39 - k * 0.085, -0.11 * B], [0.022, 0.026, 0.016], 0.006, 'trim'));
+    add(E([-sh[0] - 0.01, sh[1] + 0.04, 0], [0.09 * B, 0.05, 0.095 * B], 0.014, 'trim'));
+    add(C([0.14, 0.52, 0.12], [-0.12, 0.1, 0.14], 0.016, 0.014, 0.006, 'dark')); add(C([-0.14, 0.52, 0.12], [0.12, 0.1, 0.14], 0.016, 0.014, 0.006, 'dark'));
+    add(C([0.14, 0.52, 0.12], [0.17, 0.6, 0.115], 0.011, 0.011, 0.004, 'trim2')); add(C([-0.14, 0.52, 0.12], [-0.17, 0.6, 0.115], 0.011, 0.011, 0.004, 'trim2'));
+  }
+  if (look.voidf) { // four tendrils out of the upper back, a ridge of knuckles down the spine
+    for (const q of [[0.1, 0.42, 0.3, 0.72], [0.17, 0.34, 0.36, 0.5]]) { add(C([q[0] * 0.6, q[1], 0.1], [q[0] + 0.06, q[3] - 0.08, q[2] * 0.7], 0.034, 0.024, 0.02, 'suit', { mir: true })); add(C([q[0] + 0.06, q[3] - 0.08, q[2] * 0.7], [q[0] + 0.14, q[3], q[2]], 0.024, 0.005, 0.014, 'suit', { mir: true })); add(E([q[0] + 0.14, q[3], q[2]], [0.01, 0.012, 0.01], 0.004, 'glow', { mir: true })); }
+    for (let k = 0; k < 4; k++) add(E([0, 0.14 + k * 0.085, 0.118 * B], [0.024, 0.026, 0.022], 0.01, 'suit'));
+  }
+  if (look.wraith) { // a ragged mantle, iron chain wound round each forearm and across the chest
+    add(E([sh[0] - 0.015, sh[1] + 0.035, 0.01], [0.105 * B, 0.05, 0.11 * B], 0.03, 'cape', { mir: true })); add(E([0, 0.42, 0.09 * B], [0.2 * B, 0.1, 0.08], 0.03, 'cape'));
+    for (let k = 0; k < 4; k++) { const t = 0.2 + k * 0.2; add(RING([el[0] + (wr[0] - el[0]) * t, el[1] + (wr[1] - el[1]) * t, el[2] * (1 - t)], 0.05 * B, 0.048, 0.008, 0.004, 'trim2', { mir: true })); }
+    for (let k = 0; k < 7; k++) { const t = k / 6; add(E([(-0.14 + 0.28 * t) * B, 0.44 - 0.3 * t, -0.105 * B - 0.01 * Math.sin(t * 3.14)], [0.018, 0.012, 0.012], 0.004, 'trim2')); }
+  }
   if (look.sh === 'pads') add(E([sh[0] + 0.012, sh[1] + 0.03, 0], [0.09 * B, 0.05, 0.095 * B], 0.02, 'trim', { mir: true })); // shoulder pads
   if (look.boar) add(E([0.1 * B, 0.48, -0.06], [0.06, 0.02, 0.04], 0.02, 'trim', { mir: true })); // bone collar plates
   if (giant) { // rock plates grown over the shoulders

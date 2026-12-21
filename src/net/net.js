@@ -85,7 +85,7 @@ export class Net {
     if (this.poseT <= 0) {
       this.poseT = 1 / 15; const h = rig.head, l = rig.hands[0], r = rig.hands[1], yaw = Math.atan2(-rig.headDir.x, -rig.headDir.z), V = g.player.vel; const lp = g.player.handVis(0).clone(), rp = g.player.handVis(1).clone();
       this.send('pose', { h: [r2(h.x), r2(h.y), r2(h.z), r2(yaw)], l: l.present ? [r2(lp.x), r2(lp.y), r2(lp.z), r2(l.quat.x), r2(l.quat.y), r2(l.quat.z), r2(l.quat.w)] : null,
-        r: r.present ? [r2(rp.x), r2(rp.y), r2(rp.z), r2(r.quat.x), r2(r.quat.y), r2(r.quat.z), r2(r.quat.w)] : null, v: [r2(V.x), r2(V.y), r2(V.z)], hid: g.hero && g.hero.hidden ? 1 : 0, hp: Math.round(g.player.hp / Math.max(1, g.player.maxHp) * 100), m: g.mode === 'world' ? 1 : 0, f: fingersOf(g.hero), x: propsOf(g.hero), ...carryOf(g.hero) });
+        r: r.present ? [r2(rp.x), r2(rp.y), r2(rp.z), r2(r.quat.x), r2(r.quat.y), r2(r.quat.z), r2(r.quat.w)] : null, v: [r2(V.x), r2(V.y), r2(V.z)], hid: g.hero && g.hero.hidden ? 1 : 0, hp: Math.round(g.player.hp / Math.max(1, g.player.maxHp) * 100), m: g.mode === 'world' ? 1 : 0, f: fingersOf(g.hero), x: propsOf(g.hero), ...carryOf(g.hero), ...(Math.abs(rig.size - 1) > 0.01 ? { z: r2(rig.size) } : null) });
     }
     // 0.23: the effects my hero made since the last send (fx.js queues them), twenty times a second at most
     this.fxT -= dt; const Q = g.fx.netOut;
@@ -108,7 +108,7 @@ export class Net {
       if (t.f && t.f.length === 6) { const c = p.curls; for (let k = 0; k < 2; k++) { const o = k ? c.R : c.L, b = k * 3; o[0] = t.f[b] / 9; o[1] = t.f[b + 1] / 9; o[2] = t.f[b + 2] / 9; o[3] = Math.min(1, o[2] + 0.03); o[4] = Math.min(1, o[2] + 0.06); } }
       av.setFar(p.head.distanceToSquared(g.rig.head) > (av.isFar ? 11 * 11 : 15 * 15)); // beyond about 15 m another player is drawn with half the triangles (back to full inside 11 m)
       const props = av.body.props; if (props.hammer) props.hammer.visible = !((t.x | 0) & 1); if (props.shield) props.shield.visible = !((t.x | 0) & 2); if (props.blaze) props.blaze.visible = !!((t.x | 0) & 4); if (props.limiter) props.limiter.visible = !((t.x | 0) & 4);
-      const big = ((t.x | 0) & 32) ? 4 : p.heroId === 'earthshatter' ? 3 : 1; if (av.body.scale !== big) av.body.setScale(big); // (Gamma Overload: he is bigger for everyone)
+      const big = +t.z > 0 ? Math.min(5, Math.max(0.5, +t.z)) : ((t.x | 0) & 32) ? 4 : p.heroId === 'earthshatter' ? 3 : 1; if (av.body.scale !== big) av.body.setScale(big); // (0.28: any hero's size is sent with the pose: Voidfang's Monster Form) // (Gamma Overload: he is bigger for everyone)
       av.pose(p.head, p.yaw, lp, lq, rp, rq, { vel: p.vel, curls: p.curls, dt, fly: p.heroId === 'tempestforge' && Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 6 && !t.g }); // (Aetherion boosts and hovers upright, tilting with his speed)
     }
   }

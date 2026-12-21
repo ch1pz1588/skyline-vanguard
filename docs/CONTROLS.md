@@ -92,6 +92,27 @@ Hand tracking (no controllers) also works: pinch = trigger, fist = grip, thumb +
 - **Thread Runner:** 3 web balls a second.
 - **Boss quests:** The Wall-Breaker (north-west) and The Hex Matron (north): the diamonds on the map. Watch the rings on the street and her orbs.
 
+### 0.28.0: the seven new heroes
+
+All seven use the same four inputs (my choice; the briefs gave none):
+
+| Input | What it is |
+|---|---|
+| TRIGGER | The first base attack |
+| GRIP (A for Rift Runner's dash) | The second base attack |
+| TRIGGER + GRIP on one hand | The charge attack: hold, point, let go |
+| Both grips + both triggers until the big crosshair is red, then thrust both hands forward | The ultimate |
+
+- **Rift Runner:** trigger + punch at a demon = Shadow Punch. A = Rift Dash. Grip = a cutlass in that hand. The tail works by itself.
+- **Mystic Warden:** trigger = bolts. Grip = shield disc in front of that hand.
+- **Chaos Weaver:** trigger = bolts. Point at a demon or a car and hold grip = lift it; swing and let go = throw. Charge is different for her: bring your hands together and hold BOTH triggers.
+- **Shadowclaw:** trigger + swipe = claws. Both grips with wrists crossed = guard; uncross = counter burst.
+- **Chaos Mercenary:** trigger = pistol bursts. Grip = katana in that hand; swing it. The charge is a bomb: swing and let go.
+- **Voidfang:** trigger + swipe = claws. Grip + crack your hand like a whip = tendril.
+- **Inferno Wraith:** trigger + punch = fire wave. Grip + crack your hand = chain whip.
+
+Also in 0.28.0: **Gamma Breaker** can pick up a demon (hand on it, hold grip) and throw it. In a squad you can **move with the menu open**. The HQ console's hero page has a **MORE HEROES** button for the second page.
+
 ### 0.27.5: what changed
 
 No new controls. In a squad, everyone now sees and fights the open world's roaming demons (before, only the squad leader did), and everyone sees what Gamma Breaker is holding.

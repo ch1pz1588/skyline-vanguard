@@ -36,16 +36,26 @@ export class PauseMenu {
   }
   /** Open in front of you, a comfortable arm's length away and a little below eye level. */
   open(page = 'main') {
-    const g = this.g, r = g.rig; this.isOpen = true; this.page = page; this.msg = '';
-    _f.copy(r.headDir); _f.y = 0; if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1); _f.normalize();
+    const g = this.g; this.isOpen = true; this.page = page; this.msg = ''; this.place();
+    this.panel.mesh.visible = true; this.pointers.add(this.panel); this.panel.invalidate(); g.sfx.play('confirm', null, 0.35);
+  }
+  /** Put the panel in front of the player, facing them. */
+  place() {
+    const r = this.g.rig; _f.copy(r.headDir); _f.y = 0; if (_f.lengthSq() < 1e-4) _f.set(0, 0, -1); _f.normalize();
     const sz = r.size || 1; // (0.27.3: a giant's menu is as far off and as big as it would be for anyone, measured in his own arm lengths)
     this.panel.mesh.position.set(r.head.x + _f.x * 0.95 * sz, r.head.y - 0.12 * sz, r.head.z + _f.z * 0.95 * sz); this.panel.mesh.scale.setScalar(sz); this.panel.mesh.lookAt(r.head.x, r.head.y - 0.05 * sz, r.head.z);
-    this.panel.mesh.visible = true; this.pointers.add(this.panel); this.panel.invalidate(); g.sfx.play('confirm', null, 0.35);
+    (this.anchor || (this.anchor = r.group.position.clone())).copy(r.group.position);
+  }
+  /** 0.28: in a squad the world does not stop for your menu and neither do you: the panel travels with you, and comes round in front again if you turn or walk away from it. */
+  follow() {
+    const g = this.g, r = g.rig, m = this.panel.mesh, sz = r.size || 1; if (!this.anchor) return; m.position.x += r.group.position.x - this.anchor.x; m.position.y += r.group.position.y - this.anchor.y; m.position.z += r.group.position.z - this.anchor.z; this.anchor.copy(r.group.position);
+    const dx = m.position.x - r.head.x, dz = m.position.z - r.head.z, d = Math.hypot(dx, dz) || 1e-6; _f.copy(r.headDir); _f.y = 0; if (_f.lengthSq() < 1e-4) return; _f.normalize();
+    if (d > 1.8 * sz || d < 0.4 * sz || (dx * _f.x + dz * _f.z) / d < 0.2 || Math.abs(m.position.y - r.head.y) > 0.8 * sz) { this.place(); this.moved = (this.moved || 0) + 1; }
   }
   close() { this.isOpen = false; this.panel.mesh.visible = false; this.pointers.remove(this.panel); this.pointers.hideAll(); this.cooldown = 0.4; }
   update(dt) {
     const g = this.g; this.cooldown -= dt;
-    if (this.isOpen) { this.pointers.update(); this.panel.refresh(); }
+    if (this.isOpen) { if (g.inSquad) this.follow(); this.pointers.update(); this.panel.refresh(); }
     this.updateWrist(dt);
   }
   /** The wrist MENU button follows the left hand; touching it with the right index finger (or pointing at it and pulling the trigger) opens the menu. */
@@ -82,7 +92,9 @@ export class PauseMenu {
       p.text(`Spirits in your shrine: ${placed} / ${HERO_IDS.length}${all ? '   (all heroes unlocked for testing)' : ''}`, W / 2, 108, { size: 26, align: 'center', color: THEME.gold });
       // (0.27.3: five to a row when there are more than eight forms. With four to a row the ninth card, Dealer, was drawn below the bottom of the panel)
       const cols = FORM_IDS.length > 8 ? 5 : 4, cw = (W - 60 - (cols - 1) * 12) / cols, ch = 250;
-      FORM_IDS.forEach((id, k) => {
+      const pages = Math.ceil(FORM_IDS.length / 10); this.cpg = Math.min(this.cpg || 0, pages - 1); // 0.28: ten to a page
+      if (pages > 1) p.btn('tfpage', W - 250, 30, 220, 50, `MORE  ${this.cpg + 1} / ${pages}  >`, () => { this.cpg = ((this.cpg || 0) + 1) % pages; }, { size: 26 });
+      FORM_IDS.slice(this.cpg * 10, this.cpg * 10 + 10).forEach((id, k) => {
         const d = HEROES[id], x = 30 + (k % cols) * (cw + 12), y = 136 + Math.floor(k / cols) * (ch + 12), open = Save.isUnlocked(id, all), cur = Save.data.form === id, ra = d.spirit && SPIRIT_RARITY[d.spirit.rarity];
         p.rect(x, y, cw, ch, cur ? '#1c3b6e' : THEME.panel, 16, cur ? THEME.accent : THEME.line, cur ? 4 : 2);
         p.text(open || id === 'monkey' ? d.name : '???', x + cw / 2, y + 36, { size: cols > 4 ? 26 : 30, weight: 700, align: 'center', maxW: cw - 16 });
