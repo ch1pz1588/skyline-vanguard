@@ -35,14 +35,33 @@ export function charMaterial() {
   // silhouette give the comic-book look
   CHAR = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, envMapIntensity: 0.85 });
   CHAR.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nattribute float aSpec;\nvarying float vGlow;\nvarying float vSpec;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vSpec = aSpec;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;\nvarying float vSpec;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nattribute float aSpec;\nvarying float vGlow;\nvarying float vSpec;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vSpec = aSpec; vObj = position;').replace('varying float vSpec;', 'varying float vSpec;\nvarying vec3 vObj;');
+    // 0.28.1: surface detail. Each paint region gets a fine relief of its own, worked out from where the point sits on the body at rest (so it moves
+    // with the body and does not crawl as you move your head): cloth a tight weave, leather and skin a fine grain, armour a faint hammered texture.
+    // It fades out once it would be smaller than a pixel, so far-off characters do not shimmer. No textures: the shape is computed per pixel.
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying float vGlow;
+varying float vSpec;
+varying vec3 vObj;
+float svH(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float n = dot(i, vec3(1.0, 57.0, 113.0));
+  vec4 h = fract(sin(vec4(n, n + 1.0, n + 57.0, n + 58.0)) * 43758.5453), k = fract(sin(vec4(n + 113.0, n + 114.0, n + 170.0, n + 171.0)) * 43758.5453);
+  vec4 m = mix(h, k, f.z); vec2 q = mix(m.xy, m.zw, f.y); return mix(q.x, q.y, f.x); }
+float svRelief(vec3 p, float sp, out float fade) {
+  float cloth = 1.0 - smoothstep(0.25, 0.42, sp), metal = smoothstep(0.55, 0.8, sp), grain = 1.0 - cloth - metal;
+  float f = mix(mix(520.0, 900.0, grain), 140.0, metal); fade = 1.0 - smoothstep(0.25, 0.6, length(fwidth(p)) * f);
+  float weave = (sin(p.x * f + sin(p.y * f * 0.5) * 0.6) * sin(p.y * f) + sin(p.z * f) * sin(p.x * f * 0.97)) * 0.5;
+  return (cloth * weave * 0.6 + grain * (svH(p * f) - 0.5) + metal * (svH(p * f) + 0.5 * svH(p * f * 2.3) - 0.75) * 0.25) * fade; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  float svFade; float svh = svRelief(vObj, vSpec, svFade) * (1.0 - vGlow);
+  if (svFade > 0.001) { vec2 dH = vec2(dFdx(svh), dFdy(svh)) * mix(0.005, 0.0012, vSpec); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+    float det = dot(sx, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2)); }`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.95 + 0.1 * svH(vObj * 260.0) * (1.0 - vGlow);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.86, 0.2, vSpec);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = smoothstep(0.55, 0.95, vSpec) * 0.7;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * 1.45;')
       .replace('#include <opaque_fragment>', 'float rimF = 1.0 - abs(dot(normalize(vViewPosition), normal));\noutgoingLight += diffuseColor.rgb * pow(rimF, 2.6) * 0.32 * (1.0 - vGlow);\noutgoingLight *= 1.0 - smoothstep(0.8, 0.97, rimF) * 0.7 * (1.0 - vGlow);\n#include <opaque_fragment>');
   };
-  CHAR.customProgramCacheKey = () => 'sv-char-v4';
+  CHAR.customProgramCacheKey = () => 'sv-char-v5';
   if (ENV) CHAR.envMap = ENV;
   return CHAR;
 }
@@ -289,7 +308,7 @@ export function buildHand(spec, side) {
     /** Ease the fingers toward target curls (fast, like real fingers). */
     update(target, spread, dt) { const e = 1 - Math.exp(-24 * dt); for (let i = 0; i < 5; i++) cur[i] += (target[i] - cur[i]) * e; spr += (spread - spr) * e; hand.spread = spr; poseHand(fb, side, cur, spr); },
     snap(target, spread) { for (let i = 0; i < 5; i++) cur[i] = target[i]; spr = spread; poseHand(fb, side, cur, spr); },
-    dispose() { mesh.geometry.dispose(); } };
+    dispose() { mesh.geometry.dispose(); if (mesh.skeleton) mesh.skeleton.dispose(); } }; // (0.28.1: the skeleton's bone texture too. Without it every hero change left two textures behind on the GPU, one per hand)
   poseHand(fb, side, cur, spr); group.userData.hand = hand; return hand;
 }
 
@@ -765,7 +784,7 @@ export class Body {
     this.restLen = { L: [this.b.foreL.position.length(), this.b.handL.position.length()], R: [this.b.foreR.position.length(), this.b.handR.position.length()] };
   }
   setMaterial(mat) { this.mesh.material = mat || charMaterial(); for (const k in this.props) this.props[k].material = mat || charMaterial(); if (this.model) this.model.material = mat || modelMaterial(this.modelName, ENV); this.plain = !!mat; if (this.face) this.face.visible = !mat && this.model.visible; } // (a ghost or a silhouette is one flat material: no painted visor on it)
-  dispose() { this.mesh.geometry.dispose(); for (const k in this.props) this.props[k].geometry.dispose(); }
+  dispose() { this.mesh.geometry.dispose(); if (this.mesh.skeleton) this.mesh.skeleton.dispose(); for (const k in this.props) this.props[k].geometry.dispose(); } // (0.28.1: and the skeleton: the mirror and other players' bodies are rebuilt whenever someone changes hero)
   setScale(k) { this.scale = k; this.group.scale.setScalar(k); }
   fingerPose(side, pose, dt = 1) { const F = POSES[pose] || POSES.relax; this.fingerTo(side, F[0], F[1], dt); }
   fingerTo(side, curls, spread, dt = 1) { const c = this.curls[side], k = Math.min(1, dt * 16); for (let i = 0; i < 5; i++) c[i] += (curls[i] - c[i]) * k; this.spread[side] += (spread - this.spread[side]) * k; }

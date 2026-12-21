@@ -13,25 +13,12 @@ import { strike, glowMat } from './powers.js';
 import { ChargeReticle, FourCharge, handMotion } from './moves.js';
 import { HOLD } from './rig.js';
 import { clamp } from '../core/util.js';
+import { buildBlade, buildPistol } from './heldprops.js';
 
 const UP = new THREE.Vector3(0, 1, 0), HEAD_REST = 0.62;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
 const lam = (hex) => new THREE.MeshLambertMaterial({ color: hex });
-/** A blade for the hand: grip at the hand, the edge running forward and up. len metres; curve > 0 bends it like a cutlass. */
-function buildBlade(len, hex, guard, curve = 0, glow = 0) {
-  const g = new THREE.Group(), geo = new THREE.BoxGeometry(0.012, 0.05, len, 1, 1, 8); geo.translate(0, 0, -len / 2 - 0.06);
-  if (curve) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const t = clamp(-p.getZ(i) / len, 0, 1); p.setY(i, p.getY(i) * (1 - 0.55 * t * t) + curve * t * t); } geo.computeVertexNormals(); }
-  g.add(new THREE.Mesh(geo, lam(hex))); const gd = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.022), lam(guard)); gd.position.z = -0.055; g.add(gd);
-  const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.15, 8).rotateX(Math.PI / 2), lam(0x1a1a1e)); hl.position.z = 0.02; g.add(hl);
-  if (glow) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.012, len * 0.92).translate(0, -0.026, -len / 2 - 0.06), glowMat(glow, 0.9)); g.add(e); }
-  g.position.set(0, HOLD.y, 0); g.rotation.x = 0.85; g.visible = false; g.userData.len = len + 0.06; return g;
-}
-function buildPistol(hex, glow) {
-  const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.045, 0.19), lam(hex)); b.position.set(0, 0.03, -0.1); g.add(b);
-  const h = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.1, 0.04), lam(0x1a1a1e)); h.position.set(0, -0.02, -0.02); h.rotation.x = 0.25; g.add(h);
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), glowMat(glow, 0.9)); m.position.set(0, 0.03, -0.2); g.add(m); g.position.set(0, HOLD.y, 0); g.visible = false; return g;
-}
-
+// (0.28.1: the blades and pistols are built in heldprops.js, so the mirror and other players can show the same ones)
 // =================================================================================================================== shared
 export class Seven extends KitHero {
   constructor(g, id) {
@@ -96,6 +83,8 @@ export class Seven extends KitHero {
     m.p.copy(tip); prev.copy(tip); this.tipHas[i] = true;
   }
   meleePoint(i) { return this.tips[i]; }
+  /** What is in each hand, for the mirror and the squad (heldprops.js HELD): bit 2k + hand. */
+  heldBits() { const L = this.heldLists ? this.heldLists() : null; if (!L) return 0; let b = 0; L.forEach((pair, k) => { if (pair && pair[0] && pair[0].visible) b |= 1 << (k * 2); if (pair && pair[1] && pair[1].visible) b |= 1 << (k * 2 + 1); }); return b; }
   hudMeter() { const M = this.K.stackMax; return M ? { label: this.primed ? this.def.p.n.toUpperCase() + ': READY' : `${this.def.p.n} ${this.stack}/${M}`, frac: this.primed ? 1 : this.stack / M, hex: this.pal.glow } : null; }
   rows(a, b, c) { const P = this.g.player, k = Math.max(this.chg[0], this.chg[1]); return [{ key: a[0], label: a[1], frac: a[2] ?? 1, cost: 0 }, { key: b[0], label: b[1], frac: b[2] ?? 1, cost: 0 }, { key: 'Trig+Grip', label: k > 0 ? (k >= 1 ? c + ': FULL, LET GO' : `${c} ${Math.round(k * 100)}%`) : c, frac: k > 0 ? k : 1, cost: this.K.chargeCost }, { key: 'All 4', label: this.four.armed ? 'THRUST: ' + this.def.u.n.toUpperCase() + '!' : this.def.u.n, frac: Math.min(1, P.ult / 100), cost: 0 }]; }
 
@@ -126,8 +115,9 @@ export class Seven extends KitHero {
 
 // =================================================================================================================== 1. RIFT RUNNER
 export class RiftRunner extends Seven {
-  constructor(g, id) { super(g, id); this.swords = [0, 1].map((i) => { const m = buildBlade(0.62, 0xc8d0e0, 0x8a5cff, 0.07, this.pal.glow); this.hands[i].mesh.add(m); return m; }); this.tp = 0; this.tpT = -9; this.tailT = 1; this.dashCd = 0; this.punchCd = 0; this.n.tail = 0; this.n.punch = 0; this.n.dash = 0; }
+  constructor(g, id) { super(g, id); this.swords = [0, 1].map((i) => { const m = buildBlade(0.62, 0xc8d0e0, 0x8a5cff, 0.07, this.pal.glow, HOLD.y); this.hands[i].mesh.add(m); return m; }); this.tp = 0; this.tpT = -9; this.tailT = 1; this.dashCd = 0; this.punchCd = 0; this.n.tail = 0; this.n.punch = 0; this.n.dash = 0; }
   get K() { return { charge: 0.9, stackMax: 0, stackHold: 4, chargeCost: 14, tpNeed: 3 }; }
+  heldLists() { return [this.swords]; }
   primeMul() { return 1.6 + this.mod('unpred'); }
   onBlink() { const g = this.g; if (this.primed) return; if (g.time - this.tpT > 6) this.tp = 0; this.tp++; this.tpT = g.time; if (this.tp >= this.K.tpNeed) { this.tp = 0; this.prime(); } }
   primeBurst(e) { this.g.fx.flash(e.pos, 0xffffff, 2.4, 0.16); this.g.fx.ring(e.pos, UP, this.pal.glow, 2, 0.25); }
@@ -169,7 +159,7 @@ export class RiftRunner extends Seven {
   /** Dimensional Chaos: Rift Blitz. */
   unleash() {
     const g = this.g, P = g.player, h = g.rig.head, home = h.clone(), T = this.foes(P.c, 18, 8, false); P.invuln = Math.max(P.invuln, T.length * 0.14 + 0.8); this.lastBlitz = { n: T.length, hits: 0 };
-    T.forEach((e, k) => this.at(0.1 + k * 0.14, () => { if (!e.alive) return; this.blinkTo(e, 0.8); if (this.hit(e, 85, 0, e.pos, el('void'), _d.copy(e.pos).sub(P.c).setY(0).normalize().multiplyScalar(9).setY(4).clone()) > 0) this.lastBlitz.hits++; g.fx.hitSplash(e.pos, true, this.pal.glow); g.fx.ring(e.pos, UP, this.pal.trim, 2.2, 0.22); g.sfx.play('hit', e.pos, 1, 0.7); }));
+    T.forEach((e, k) => this.at(0.1 + k * 0.14, () => { if (!e.alive) return; this.blinkTo(e, 0.8); if (this.hit(e, 150, 0, e.pos, el('void'), _d.copy(e.pos).sub(P.c).setY(0).normalize().multiplyScalar(9).setY(4).clone()) > 0) this.lastBlitz.hits++; g.fx.hitSplash(e.pos, true, this.pal.glow); g.fx.ring(e.pos, UP, this.pal.trim, 2.2, 0.22); g.sfx.play('hit', e.pos, 1, 0.7); }));
     this.at(0.25 + T.length * 0.14, () => { this.blink(home.x, home.y, home.z, 0xffffff); g.fx.ring(P.c, UP, this.pal.glow, 6, 0.5); g.sfx.play('blast', P.c, 0.8, 1.5); });
   }
 }
@@ -183,6 +173,7 @@ export class MysticWarden extends Seven {
     this.redirT = 1; this.n.blocks = 0; this.n.redirects = 0;
   }
   get K() { return { charge: 1.1, stackMax: 0, stackHold: 4, chargeCost: 18 }; }
+  heldLists() { return [this.shields]; }
   hudMeter() { const cd = 3 - this.mod('redirect'); return { label: this.redirT <= 0 ? 'PORTAL: READY' : 'Portal', frac: 1 - clamp(this.redirT / cd, 0, 1), hex: this.pal.glow }; }
   hudRows() { return this.rows(['Trigger', 'Mystic Bolts'], ['Grip', 'Arcane Shield'], 'Portal Blast'); }
   handPose(i) { return this.shields[i].visible ? 'open' : this.trig(i) ? 'open' : super.handPose(i); }
@@ -247,7 +238,7 @@ export class ChaosWeaver extends Seven {
     else if (this.surge > 0) { const k = this.surge; this.surge = 0; this.ball.visible = false; if (k >= 0.15 && !this.four.held && !P.dead && P.energy >= this.K.chargeCost) { P.energy -= this.K.chargeCost; this.fireSurge(k); } }
     for (let i = 0; i < 2; i++) {
       const w = g.rig.hands[i];
-      if (this.only(i, 't') && !(both && near) && this.surge === 0 && this.fireT[i] <= 0 && P.energy >= 1) { this.fireT[i] = 1 / 6; P.energy -= 1; this.n.a1++; this.shoot(i, 'porb', 44, 11, 1, { tag: 'bolt' }); g.sfx.play('zap', w.pos, 0.3, 1.8); g.input.pulse(i, 0.3, 25); }
+      if (this.only(i, 't') && !(both && near) && this.surge === 0 && this.fireT[i] <= 0 && P.energy >= 1) { this.fireT[i] = 1 / 5; P.energy -= 1; this.n.a1++; this.shoot(i, 'porb', 44, 9.5, 1, { tag: 'bolt' }); g.sfx.play('zap', w.pos, 0.3, 1.8); g.input.pulse(i, 0.3, 25); }
       // Telekinetic Grip: point and hold the grip: it lifts and follows the hand; swing and let go to throw
       const t = this.tk[i], on = this.only(i, 'g') && P.energy > 1;
       if (!t && on && g.input.hands[i].gripDown) {
@@ -290,7 +281,7 @@ export class Shadowclaw extends Seven {
   hudRows() { return this.rows(['Trig+swipe', 'Kinetic Claws'], ['Cross grips', this.guard > 0 ? 'GUARDING: UNCROSS!' : 'Kinetic Counter', this.guard > 0 ? 1 - this.guard / 2.5 : 1 - clamp(this.guardCd / 3, 0, 1)], 'Pounce Strike'); }
   speedMul() { return super.speedMul() * (this.predT > 0 ? 1.35 : 1); }
   meleeMul(i) { return super.meleeMul(i) * (1 + this.mod('s1')) * (this.predT > 0 ? 1.5 : 1); }
-  meleeCdMul() { return this.predT > 0 ? 0.6 : 0.85; }
+  meleeCdMul() { return this.predT > 0 ? 0.45 : 0.6; }
   onMelee(e, i, sp) { super.onMelee(e, i, sp); this.n.a1++; }
   onDamage(d, src) { d = super.onDamage(d, src); if (this.guard > 0) { this.soaked += d * 0.7; d *= 0.3; this.g.fx.flash(this.g.player.c, this.pal.glow, 1.6, 0.12); } this.store = Math.min(100, this.store + d * (0.3 + this.mod('absorb'))); return d; }
   get noCharge() { return this.guard > 0; }
@@ -313,9 +304,9 @@ export class Shadowclaw extends Seven {
   /** Panther's Wrath: Shadow Rush, Kinetic Explosion, Predator Mode. */
   unleash() {
     const g = this.g, P = g.player, T = this.foes(P.c, 16, 6), E = el('force'); P.invuln = Math.max(P.invuln, T.length * 0.16 + 1); this.lastUlt = { rush: 0, boom: 0, store: Math.round(this.store) };
-    T.forEach((e, k) => this.at(0.1 + k * 0.16, () => { if (!e.alive) return; this.blinkTo(e, 0.8); if (this.hit(e, 60, 0, e.pos, E, null) > 0) this.lastUlt.rush++; for (let q = -1; q <= 1; q++) { _a.copy(e.pos).add(_b.set(q * 0.12, 0.6, 0)); _c.copy(e.pos).add(_b.set(q * 0.12 + 0.3, -0.5, 0)); g.fx.flashBeam(_a, _c, 0.018, this.pal.glow, 0.2); } g.sfx.play('hit', e.pos, 0.9, 1.1); }));
+    T.forEach((e, k) => this.at(0.1 + k * 0.16, () => { if (!e.alive) return; this.blinkTo(e, 0.8); if (this.hit(e, 90, 0, e.pos, E, null) > 0) this.lastUlt.rush++; for (let q = -1; q <= 1; q++) { _a.copy(e.pos).add(_b.set(q * 0.12, 0.6, 0)); _c.copy(e.pos).add(_b.set(q * 0.12 + 0.3, -0.5, 0)); g.fx.flashBeam(_a, _c, 0.018, this.pal.glow, 0.2); } g.sfx.play('hit', e.pos, 0.9, 1.1); }));
     const t1 = 0.35 + T.length * 0.16;
-    this.at(t1, () => { const c = P.c.clone(), dmg = 90 + this.store * 1.2; this.store = 0; g.fx.explosion(c, 9, this.pal.glow); g.fx.ring(c, UP, this.pal.glow, 9, 0.45); g.fx.ring(c, UP, 0xffffff, 5, 0.3); g.sfx.play('explosion', c, 1.1, 0.8); P.shake = Math.max(P.shake, 0.6); this.lastUlt.boom = this.area(c, 9, dmg, 0, E, 14, 5); });
+    this.at(t1, () => { const c = P.c.clone(), dmg = 140 + this.store * 1.2; this.store = 0; g.fx.explosion(c, 9, this.pal.glow); g.fx.ring(c, UP, this.pal.glow, 9, 0.45); g.fx.ring(c, UP, 0xffffff, 5, 0.3); g.sfx.play('explosion', c, 1.1, 0.8); P.shake = Math.max(P.shake, 0.6); this.lastUlt.boom = this.area(c, 9, dmg, 0, E, 14, 5); });
     this.at(t1 + 0.3, () => { this.predT = 10 + this.mod('predator'); g.sfx.play('roar', P.c, 0.8, 1.5); g.fx.flash(P.c, this.pal.glow, 3, 0.3); });
   }
   onCleanup() { this.guard = 0; this.pounce = null; this.predT = 0; this.store = 0; }
@@ -323,9 +314,10 @@ export class Shadowclaw extends Seven {
 
 // =================================================================================================================== 5. CHAOS MERCENARY
 export class ChaosMerc extends Seven {
-  constructor(g, id) { super(g, id); this.katanas = [0, 1].map((i) => { const m = buildBlade(0.78, 0xdfe4ea, 0xe0a81e, 0.03); this.hands[i].mesh.add(m); return m; }); this.pistols = [0, 1].map((i) => { const m = buildPistol(0x2a2c30, this.pal.glow); this.hands[i].mesh.add(m); return m; });
+  constructor(g, id) { super(g, id); this.katanas = [0, 1].map((i) => { const m = buildBlade(0.78, 0xdfe4ea, 0xe0a81e, 0.03, 0, HOLD.y); this.hands[i].mesh.add(m); return m; }); this.pistols = [0, 1].map((i) => { const m = buildPistol(0x2a2c30, this.pal.glow, HOLD.y); this.hands[i].mesh.add(m); return m; });
     this.bombs = [0, 1].map((i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), lam(0x26282c)); const f = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), glowMat(0xff5a2a, 0.95)); f.position.y = 0.085; m.add(f); m.position.set(0, HOLD.y + 0.02, -0.1); m.visible = false; this.hands[i].mesh.add(m); return m; }); this.burst = [0, 0]; this.pause = [0, 0]; this.n.shots = 0; this.n.bombs = 0; }
   get K() { return { charge: 1.1, stackMax: 0, stackHold: 4, chargeCost: 16 }; }
+  heldLists() { return [this.katanas, this.pistols]; }
   counts() { return false; }
   hudMeter() { const P = this.g.player; return { label: this.g.time - P.lastHit > 4 ? 'Healing fast' : 'Healing', frac: P.hp / P.maxHp, hex: 0x7dffa0 }; }
   hudRows() { return this.rows(['Trigger', 'Quick Draw'], ['Grip+swing', 'Dual Katanas'], 'Explosive Surprise'); }
@@ -345,17 +337,17 @@ export class ChaosMerc extends Seven {
   }
   /** Explosive Surprise: thrown the way the hand is moving (or pointing, if it is still). */
   release(i, k) {
-    const g = this.g, P = g.player, w = g.rig.hands[i], sz = g.rig.size || 1, sp = w.rel.length() / sz, v = sp > 1.5 ? _a.copy(w.rel).normalize().multiplyScalar(clamp(sp * 3.2, 9, 30)).add(P.vel) : _a.copy(w.dir).multiplyScalar(13 + 7 * k).add(_b.set(0, 3, 0)), r = 3 + 3 * k, dmg = 70 + 110 * k, o = handOrigin(this, i, new THREE.Vector3()); this.n.bombs++; this.lastBomb = { k: +k.toFixed(2), r: +r.toFixed(1), n: -1 };
+    const g = this.g, P = g.player, w = g.rig.hands[i], sz = g.rig.size || 1, sp = w.rel.length() / sz, v = sp > 1.5 ? _a.copy(w.rel).normalize().multiplyScalar(clamp(sp * 3.2, 9, 30)).add(P.vel) : _a.copy(w.dir).multiplyScalar(13 + 7 * k).add(_b.set(0, 3, 0)), r = 3 + 3 * k, dmg = 60 + 90 * k, o = handOrigin(this, i, new THREE.Vector3()); this.n.bombs++; this.lastBomb = { k: +k.toFixed(2), r: +r.toFixed(1), n: -1 };
     g.sfx.play('whoosh', o, 0.8, 0.9);
     g.projectiles.fire({ kind: 'porb', pos: o, vel: v.clone(), dmg: 0, hex: 0xff7a2a, life: 5, grav: 14, scale: 0.8 + 0.6 * k, onHit: (e, p) => { const at = p.clone(); this.shown(() => { g.fx.explosion(at, r, 0xffa040); g.fx.ring(at, UP, 0xffffff, r, 0.3); g.fx.debrisAt(at, 0x444450, 8, 7, Math.max(0, at.y - 0.6)); }); g.sfx.play('explosion', at, 1.1, 0.9); if (at.distanceTo(g.rig.head) < 30) P.shake = Math.max(P.shake, 0.4); this.lastBomb.n = this.area(at, r, dmg, 3, el('fire'), 13, 6); this.lastBomb.at = [at.x, at.y, at.z]; } });
   }
   /** Maximum Mayhem: Blade Frenzy, Bullet Storm, Unpredictable Escape. */
   unleash() {
     const g = this.g, P = g.player; this.lastUlt = { frenzy: 0, shots: 0, escaped: false, stab: 0 }; P.invuln = Math.max(P.invuln, 3.8);
-    for (let k = 0; k < 10; k++) this.at(k * 0.2, () => { const c = P.c.clone(), a = k * 1.3; this.lastUlt.frenzy += this.area(c, 4.5, 22, 0, el('force'), 4, 1); for (let q = 0; q < 2; q++) { const b = a + q * Math.PI; _a.copy(c).add(_b.set(Math.cos(b) * 0.6, 0.1, Math.sin(b) * 0.6)); _c.copy(c).add(_b.set(Math.cos(b + 1.1) * 4.5, -0.1, Math.sin(b + 1.1) * 4.5)); g.fx.flashBeam(_a, _c, 0.03, 0xffffff, 0.16); } g.fx.ring(c, UP, 0xffffff, 4.5, 0.2); g.sfx.play('whoosh', c, 0.7, 1.8 + (k % 3) * 0.2); });
+    for (let k = 0; k < 10; k++) this.at(k * 0.2, () => { const c = P.c.clone(), a = k * 1.3; this.lastUlt.frenzy += this.area(c, 4.5, 28, 0, el('force'), 4, 1); for (let q = 0; q < 2; q++) { const b = a + q * Math.PI; _a.copy(c).add(_b.set(Math.cos(b) * 0.6, 0.1, Math.sin(b) * 0.6)); _c.copy(c).add(_b.set(Math.cos(b + 1.1) * 4.5, -0.1, Math.sin(b + 1.1) * 4.5)); g.fx.flashBeam(_a, _c, 0.03, 0xffffff, 0.16); } g.fx.ring(c, UP, 0xffffff, 4.5, 0.2); g.sfx.play('whoosh', c, 0.7, 1.8 + (k % 3) * 0.2); });
     for (let wv = 0; wv < 2; wv++) this.at(2.1 + wv * 0.3, () => { const c = P.c.clone(); g.sfx.play('shot', c, 0.9, 0.9); g.fx.flash(c, this.pal.glow, 3, 0.15);
-      for (let k = 0; k < 16; k++) { const a = (k + wv * 0.5) / 16 * 6.2832; g.projectiles.fire({ kind: 'bolt', pos: c, vel: _a.set(Math.cos(a), 0.02, Math.sin(a)).multiplyScalar(60), dmg: 26 * this.pow({ ult: true }), hex: this.pal.glow, life: 0.6 }); this.lastUlt.shots++; }
-      for (const e of this.foes(c, 22, 10, true)) { g.projectiles.fire({ kind: 'bolt', pos: c, vel: _a.copy(e.pos).sub(c).normalize().multiplyScalar(70), dmg: 30 * this.pow({ ult: true }), hex: 0xffffff, life: 0.8 }); this.lastUlt.shots++; } });
+      for (let k = 0; k < 16; k++) { const a = (k + wv * 0.5) / 16 * 6.2832; g.projectiles.fire({ kind: 'bolt', pos: c, vel: _a.set(Math.cos(a), 0.02, Math.sin(a)).multiplyScalar(60), dmg: 40 * this.pow({ ult: true }), hex: this.pal.glow, life: 0.6 }); this.lastUlt.shots++; }
+      for (const e of this.foes(c, 22, 10, true)) { g.projectiles.fire({ kind: 'bolt', pos: c, vel: _a.copy(e.pos).sub(c).normalize().multiplyScalar(70), dmg: 48 * this.pow({ ult: true }), hex: 0xffffff, life: 0.8 }); this.lastUlt.shots++; } });
     this.at(3.0, () => { const c = P.c.clone(); for (let k = 0; k < 10; k++) g.fx.puff(c.x + (Math.random() - 0.5) * 2, c.y + (Math.random() - 0.3) * 1.6, c.z + (Math.random() - 0.5) * 2, 0, 0.8, 0, 0x8a8f98, 1.4, 1.6, 2.4, 0.7); g.sfx.play('smoke', c, 0.9); this.stealthT = 1.2;
       const e = this.foes(c, 25, 99).sort((a, b) => b.hp - a.hp)[0]; if (!e) return;
       this.at(0.6, () => { if (!e.alive) return; _d.copy(e.pos).sub(P.c).setY(0); if (_d.lengthSq() < 1e-4) _d.set(0, 0, -1); _d.normalize(); const r = (e.radius || 0.6) + 1.1; if (this.blink(e.pos.x + _d.x * r, Math.max(e.pos.y - 0.25, 0), e.pos.z + _d.z * r, 0xc8ccd4)) { this.lastUlt.escaped = true; for (let k = 0; k < 6; k++) g.fx.puff(P.c.x + (Math.random() - 0.5), P.c.y + (Math.random() - 0.5), P.c.z + (Math.random() - 0.5), 0, 0.6, 0, 0x8a8f98, 1, 1.2, 2, 0.6); this.lastUlt.stab = Math.round(this.hit(e, 150, 0, e.pos, el('force'), _d.clone().multiplyScalar(-10).setY(4))); g.fx.hitSplash(e.pos, true, 0xffffff); g.sfx.play('hit', e.pos, 1, 0.6); } }); });

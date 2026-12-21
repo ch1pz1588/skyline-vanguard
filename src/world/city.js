@@ -461,6 +461,23 @@ function streetFurniture(city, trees, doors) {
   return { chunks, colliders, count, places, doors: doorParts };
 }
 
+/** 0.28.1: a tree's crown: five clumps of leaves, each a lumpy ball, shaded by height (the light falls on the top, the inside and underside are in
+ *  shade) with a little colour of its own per clump. White-ish vertex colours that the tree's own green multiplies. 100 triangles (the old crown was 72). */
+function treeCrown() {
+  const hs = (x, y, z) => { const h = Math.sin(x * 12.99 + y * 78.23 + z * 37.72) * 43758.55; return h - Math.floor(h); }, parts = [];
+  const C = [[0, 0.05, 0, 0.82], [0.55, -0.12, 0.2, 0.55], [-0.5, -0.05, 0.3, 0.55], [0.1, -0.1, -0.55, 0.55], [0.05, 0.55, 0.05, 0.55]];
+  C.forEach(([cx, cy, cz, r], k) => { const g = new THREE.IcosahedronGeometry(r, 0), p = g.attributes.position, nrm = g.attributes.normal, col = new Float32Array(p.count * 3), tint = 0.92 + 0.16 * hs(k, 1, 2);
+    for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const L = Math.hypot(x, y, z) || 1, d = 1 + 0.2 * (hs(Math.round(x * 40) + k, Math.round(y * 40), Math.round(z * 40)) - 0.5); x *= d; y *= d; z *= d; p.setXYZ(i, x + cx, y + cy, z + cz);
+      nrm.setXYZ(i, x / (L * d), y / (L * d), z / (L * d)); // (soft: each clump is lit as the ball it is, not facet by facet)
+      const up = (y / L) * 0.5 + 0.5, wy = (y + cy + 0.9) / 1.9, light = (0.66 + 0.4 * up) * (0.8 + 0.22 * Math.min(1, Math.max(0, wy))) * tint; col[i * 3] = light * 0.96; col[i * 3 + 1] = light; col[i * 3 + 2] = light * 0.9; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(g); });
+  return mergeGeometries(parts);
+}
+/** The trunk: seven-sided (it was five), darker at the foot. */
+function treeTrunk() {
+  const parts = [new THREE.CylinderGeometry(0.15, 0.24, 1, 7, 1, true).translate(0, 0.5, 0)];
+  const g = mergeGeometries(parts), p = g.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const k = 0.6 + 0.4 * Math.min(1, p.getY(i) / 0.8); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+}
 /** Street trees: in pits along the kerbs, about half the block sides. Deterministic so every player has the same ones. */
 function streetTrees(city, doors) {
   const rng = new Rng(4242), out = [], P = CITY.PITCH, lamps = city.lamps;
@@ -529,9 +546,9 @@ export function buildCityMeshes(city, renderer = null) {
   // street trees: low-poly crowns, trunks you can climb
   const doors = entrances(city); out.doors = doors;
   const trees = streetTrees(city, doors); out.trees = trees;
-  const leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), barkMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), barkMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
   const leafCols = [0x4f9a3a, 0x5aa845, 0x3f8a34, 0x6bb04c].map((h) => new THREE.Color(h)), bark = new THREE.Color(0x6b4a32);
-  const crown = mergeGeometries([new THREE.DodecahedronGeometry(1, 0), new THREE.DodecahedronGeometry(0.62, 0).rotateY(0.9).translate(0.55, 0.5, 0.3)]), trunk = new THREE.CylinderGeometry(0.16, 0.24, 1, 5, 1, true).translate(0, 0.5, 0);
+  const crown = treeCrown(), trunk = treeTrunk(); // (0.28.1: a crown of leafy clumps, lit from above and dark underneath, instead of two faceted stones)
   const crowns = instanced(crown, leafMat, trees, (t, o, c) => { o.position.set(t.x, 4.6 * t.s, t.z); o.scale.set(2.1 * t.s, 1.8 * t.s, 2.1 * t.s); o.rotation.set(0, t.rot, 0); c.copy(leafCols[t.c]); });
   const trunks = instanced(trunk, barkMat, trees, (t, o, c) => { o.position.set(t.x, 0, t.z); o.scale.set(t.s, 3.6 * t.s, t.s); o.rotation.set(0, t.rot, 0); c.copy(bark); });
   crowns.name = 'treeCrowns'; trunks.name = 'treeTrunks'; g.add(crowns, trunks); const small = [crowns, trunks]; // small things: not drawn from far outside the city

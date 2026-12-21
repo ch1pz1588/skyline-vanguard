@@ -85,30 +85,40 @@ export class Net {
     if (this.poseT <= 0) {
       this.poseT = 1 / 15; const h = rig.head, l = rig.hands[0], r = rig.hands[1], yaw = Math.atan2(-rig.headDir.x, -rig.headDir.z), V = g.player.vel; const lp = g.player.handVis(0).clone(), rp = g.player.handVis(1).clone();
       this.send('pose', { h: [r2(h.x), r2(h.y), r2(h.z), r2(yaw)], l: l.present ? [r2(lp.x), r2(lp.y), r2(lp.z), r2(l.quat.x), r2(l.quat.y), r2(l.quat.z), r2(l.quat.w)] : null,
-        r: r.present ? [r2(rp.x), r2(rp.y), r2(rp.z), r2(r.quat.x), r2(r.quat.y), r2(r.quat.z), r2(r.quat.w)] : null, v: [r2(V.x), r2(V.y), r2(V.z)], hid: g.hero && g.hero.hidden ? 1 : 0, hp: Math.round(g.player.hp / Math.max(1, g.player.maxHp) * 100), m: g.mode === 'world' ? 1 : 0, f: fingersOf(g.hero), x: propsOf(g.hero), ...carryOf(g.hero), ...(Math.abs(rig.size - 1) > 0.01 ? { z: r2(rig.size) } : null) });
+        r: r.present ? [r2(rp.x), r2(rp.y), r2(rp.z), r2(r.quat.x), r2(r.quat.y), r2(r.quat.z), r2(r.quat.w)] : null, v: [r2(V.x), r2(V.y), r2(V.z)], hid: g.hero && g.hero.hidden ? 1 : 0, hp: Math.round(g.player.hp / Math.max(1, g.player.maxHp) * 100), m: g.mode === 'world' ? 1 : 0, f: fingersOf(g.hero), x: propsOf(g.hero), ...carryOf(g.hero), ...(Math.abs(rig.size - 1) > 0.01 ? { z: r2(rig.size) } : null), ...(g.hero && g.hero.heldBits && g.hero.heldBits() ? { w: g.hero.heldBits() } : null) });
     }
     // 0.23: the effects my hero made since the last send (fx.js queues them), twenty times a second at most
     this.fxT -= dt; const Q = g.fx.netOut;
     if (Q.length && this.fxT <= 0) { this.fxT = 0.05; if (this.peers.size) { this.send('fx', Q.map((e) => e.map((v) => (typeof v === 'number' ? r2(v) : v)))); this.fxSent += Q.length; } Q.length = 0; } else if (Q.length > 40) Q.length = 40;
     if (g.mode === 'world' && g.enemies.auth && M.state !== 'guest') { // I am the mission host
       this.snapT -= dt;
-      if (this.snapT <= 0) { this.snapT = 0.1; const out = []; for (const e of g.enemies.list) if (e.alive && !e.local) out.push([e.id, KIND_ORDER.indexOf(e.kind) + (e.elite ? 16 : 0), r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), Math.round(e.hp / e.maxHp * 1000), e.netFlags ? e.netFlags() : 0, e.level, e.netExtra ? e.netExtra() : 0]); this.send('snap', out); }
+      // 0.28.1: a demon that has not changed since the last send is left out; once a second every demon is sent (a key frame), which is also how the other
+      // players learn that one has gone. With 24 demons in a fight this was 8.9 KB a second from the squad leader.
+      if (this.snapT <= 0) { this.snapT = 0.1; this.snapN = (this.snapN || 0) + 1; const key = this.snapN % 10 === 1, last = this.snapLast || (this.snapLast = new Map()), out = [], seen = new Set();
+        for (const e of g.enemies.list) { if (!e.alive || e.local) continue; const row = [e.id, KIND_ORDER.indexOf(e.kind) + (e.elite ? 16 : 0), r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), Math.round(e.hp / e.maxHp * 1000), e.netFlags ? e.netFlags() : 0, e.level, e.netExtra ? e.netExtra() : 0], sig = row.join(); seen.add(e.id); if (!key && last.get(e.id) === sig) continue; last.set(e.id, sig); out.push(row); }
+        if (key) for (const id of [...last.keys()]) if (!seen.has(id)) last.delete(id);
+        if (key || out.length) this.send('snap', key ? out : { p: out }); }
       this.mT -= dt;
       if (this.mT <= 0) { this.mT = 0.5; this.send('mstate', { id: M.active && M.active.id, obj: M.objective, sub: M.sub, st: M.state, b: M.beaconBeams.map((b) => [r2(b.mesh.position.x), r2(b.mesh.position.z), b.hex || 0xffd24a]), hs: M.hostages.map((h) => [r2(h.m.position.x), r2(h.m.position.z), h.free ? 1 : 0]) }); }
     }
     if (this.live && performance.now() - this.live.t > 3500) { this.live = null; g.hub && g.hub.con.invalidate(); }
     // remote avatars: smooth towards the latest pose
-    const k = 1 - Math.exp(-18 * dt), now = performance.now();
+    const k = 1 - Math.exp(-22 * dt), now = performance.now(); this.clockT = (this.clockT || 0) + dt;
     for (const p of this.peers.values()) {
       if (!p.target || now - p.last > 8000) { if (p.avatar) p.avatar.group.visible = false; continue; }
       const av = this.ensureAvatar(p); av.group.visible = true; const t = p.target;
-      if (p.head.y < -400) p.head.set(t.h[0], t.h[1], t.h[2]); else p.head.lerp(_v.set(t.h[0], t.h[1], t.h[2]), k);
+      // 0.28.1: where they are NOW, not where they were when the last pose left them: the pose is carried forward along its velocity for the time since
+      // it arrived (at most 0.2 s, so a lost packet does not send a body flying off). Poses come 15 times a second; a player flying at 30 m/s was drawn
+      // 2 m behind where they really were, now about 0.2 m. Their hands are carried by the same amount, so the body does not stretch.
+      const lead = Math.min(0.2, Math.max(0, this.clockT - (p.recvT || this.clockT))), ox = (+t.v[0] || 0) * lead, oy = (+t.v[1] || 0) * lead, oz = (+t.v[2] || 0) * lead; p.lead = lead;
+      if (p.head.y < -400) p.head.set(t.h[0] + ox, t.h[1] + oy, t.h[2] + oz); else p.head.lerp(_v.set(t.h[0] + ox, t.h[1] + oy, t.h[2] + oz), k);
       p.yaw += Math.atan2(Math.sin(t.h[3] - p.yaw), Math.cos(t.h[3] - p.yaw)) * k; p.vel.set(t.v[0], t.v[1], t.v[2]);
-      const lp = t.l ? _lp.set(t.l[0], t.l[1], t.l[2]) : null, rp = t.r ? _rp.set(t.r[0], t.r[1], t.r[2]) : null, lq = t.l ? _lq.set(t.l[3], t.l[4], t.l[5], t.l[6]) : null, rq = t.r ? _rq.set(t.r[3], t.r[4], t.r[5], t.r[6]) : null;
+      const lp = t.l ? _lp.set(t.l[0] + ox, t.l[1] + oy, t.l[2] + oz) : null, rp = t.r ? _rp.set(t.r[0] + ox, t.r[1] + oy, t.r[2] + oz) : null, lq = t.l ? _lq.set(t.l[3], t.l[4], t.l[5], t.l[6]) : null, rq = t.r ? _rq.set(t.r[3], t.r[4], t.r[5], t.r[6]) : null;
       if (t.f && t.f.length === 6) { const c = p.curls; for (let k = 0; k < 2; k++) { const o = k ? c.R : c.L, b = k * 3; o[0] = t.f[b] / 9; o[1] = t.f[b + 1] / 9; o[2] = t.f[b + 2] / 9; o[3] = Math.min(1, o[2] + 0.03); o[4] = Math.min(1, o[2] + 0.06); } }
       av.setFar(p.head.distanceToSquared(g.rig.head) > (av.isFar ? 11 * 11 : 15 * 15)); // beyond about 15 m another player is drawn with half the triangles (back to full inside 11 m)
       const props = av.body.props; if (props.hammer) props.hammer.visible = !((t.x | 0) & 1); if (props.shield) props.shield.visible = !((t.x | 0) & 2); if (props.blaze) props.blaze.visible = !!((t.x | 0) & 4); if (props.limiter) props.limiter.visible = !((t.x | 0) & 4);
       const big = +t.z > 0 ? Math.min(5, Math.max(0.5, +t.z)) : ((t.x | 0) & 32) ? 4 : p.heroId === 'earthshatter' ? 3 : 1; if (av.body.scale !== big) av.body.setScale(big); // (0.28: any hero's size is sent with the pose: Voidfang's Monster Form) // (Gamma Overload: he is bigger for everyone)
+      av.showHeld((t.w | 0) & 63); // (0.28.1: the blades, pistols and shield in their hands)
       av.pose(p.head, p.yaw, lp, lq, rp, rq, { vel: p.vel, curls: p.curls, dt, fly: p.heroId === 'tempestforge' && Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 6 && !t.g }); // (Aetherion boosts and hovers upright, tilting with his speed)
     }
   }
@@ -135,7 +145,7 @@ export class Net {
     switch (m.t) {
       case 'hello': if (g.destruct && !p.toldWrecks) { p.toldWrecks = true; for (const id of g.destruct.downIds()) this.sendWreck(1, id, from); }
         p.name = String(d.name || 'Hero').slice(0, 16); p.heroId = HEROES[d.hero] ? d.hero : 'monkey'; p.cos = d.cos && typeof d.cos === 'object' ? { fur: d.cos.fur | 0, acc: String(d.cos.acc || 'none').slice(0, 16), accColor: d.cos.accColor | 0 } : null; p.heroName = HEROES[p.heroId].name; p.level = d.level | 0; p.pal = d.pal | 0; g.hub && g.hub.con.invalidate(); break;
-      case 'pose': p.target = d; p.hidden = !!d.hid; p.inMission = !!d.m; break;
+      case 'pose': if (!d || !Array.isArray(d.h) || !Array.isArray(d.v)) { this.rejected++; break; } p.target = d; p.recvT = this.clockT || 0; p.hidden = !!d.hid; p.inMission = !!d.m; break;
       case 'shot': if (d.k === 1) { g.projectiles.fire({ kind: 'acard', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: Math.min(3, +d.life || 2.2), hex: d.hex, scale: Math.min(3, Math.max(0.5, +d.sc || 1)), look: d.lk | 0, remote: true }); break; }
         g.projectiles.fire({ kind: 'ally', pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), life: 1.2, hex: d.hex, remote: true }); break;
       case 'eshot': if (g.mode === 'world') g.projectiles.fire({ kind: d.k, pos: _v.set(d.p[0], d.p[1], d.p[2]), vel: new THREE.Vector3(d.v[0], d.v[1], d.v[2]), dmg: d.d, life: d.l, hex: d.h, aoe: d.a, home: d.home ? g.playerRef : null, homeTurn: d.ht, remote: true }); break;
@@ -151,7 +161,7 @@ export class Net {
       case 'fx': if (g.mode === 'world') g.fx.replay(d, g.rig.head); break;
       case 'pvp': g.arena && g.arena.onNet(from, d); break;
       case 'pvphit': g.arena && g.arena.onHit(from, d); break;
-      case 'snap': if (g.mode === 'world' && !g.enemies.auth) this.applySnap(d); break;
+      case 'snap': if (g.mode === 'world' && !g.enemies.auth) { if (Array.isArray(d)) this.applySnap(d, true); else if (d && Array.isArray(d.p)) this.applySnap(d.p, false); } break; // (an array: a key frame, every demon; { p }: only those that changed)
       case 'kill': { const e = g.enemies.byId.get(d.id); if (e && e.alive) e.die({ remote: true }); if (g.mode === 'world') g.rewardKill(d.kind, d.lv, new THREE.Vector3(d.p[0], d.p[1], d.p[2]), !!d.el); break; }
       case 'mstart': if (g.mode === 'world') { this.hostId = from; g.startMission(d.id, true); } break;
       case 'mstate': this.live = { id: d.id, host: from, t: performance.now() }; if (g.mode === 'world' && g.missions.state === 'guest') this.applyMState(d); else if (g.mode === 'world') g.hub.con.invalidate(); break;
@@ -161,14 +171,14 @@ export class Net {
   /** Join the mission the host is already playing (shown as a button in the HQ console). */
   joinLive() { const L = this.live; if (!L || this.g.mode !== 'world' || this.g.missions.active) return; this.hostId = L.host; this.g.startMission(L.id, true); }
 
-  applySnap(list) {
+  applySnap(list, full = true) {
     const mgr = this.g.enemies, seen = new Set();
     for (const a of list) {
       const id = a[0]; seen.add(id); let e = mgr.byId.get(id);
       if (!e) { e = mgr.spawn(KIND_ORDER[a[1] & 15], _v.set(a[2], a[3], a[4]), a[8], id, { elite: a[1] >= 16 }); if (!e) continue; e.yaw = a[5]; e.pos.set(a[2], a[3], a[4]); e.sn.pos.copy(e.pos); }
       e.sn.pos.set(a[2], a[3], a[4]); e.sn.yaw = a[5]; e.sn.hp = a[6] / 1000 * e.maxHp; e.applyFlags && e.applyFlags(a[7]); e.applyExtra && e.applyExtra(a[9]);
     }
-    for (const e of mgr.list) if (e.alive && !e.local && !seen.has(e.id)) e.alive = false; // vanished from the host's list without a kill message: just drop it
+    if (full) for (const e of mgr.list) if (e.alive && !e.local && !seen.has(e.id)) e.alive = false; // vanished from the host's list without a kill message: just drop it (key frames only)
   }
   applyMState(d) {
     const g = this.g, M = g.missions; M.active = MISSION_BY_ID[d.id] || M.active; M.objective = d.obj; M.sub = d.sub;

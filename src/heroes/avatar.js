@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HEROES } from '../data/heroes.js';
 import { buildBody, specFor, shade, mix, SKIN_TONES, MONKEY_ACC, ghostMaterial, silhouetteMaterial, charMaterial } from './rig.js';
+import { attachHeld, showHeld, disposeHeld } from './heldprops.js';
 
 export function hashId(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const EMB = new Map();
@@ -75,9 +76,10 @@ export function makeAvatar(heroId, pal, { name = '', cos = null, material = null
   const g = new THREE.Group(); g.name = 'avatar-' + heroId; let body = null, tag = null, near = null, far = null; // far: a lighter copy for when the viewer is a long way off (farLod)
   const av = { group: g, heroId, body: null, tag: null, vel: new THREE.Vector3(), lastHead: new THREE.Vector3(), has: false, curls: null, state: 'idle', stateT: 0,
     build(p, c) {
-      for (const b of [near, far]) if (b) { g.remove(b.group); b.dispose(); }
+      for (const b of [near, far]) if (b) { g.remove(b.group); disposeHeld(b); b.dispose(); }
       near = body = buildBody(specOf(heroId, p, c), { lod }); body.setScale(1); if (material) body.setMaterial(material); g.add(body.group); av.body = body; av.isFar = false; far = null;
       if (farLod >= 0 && !near.model) { far = buildBody(specOf(heroId, p, c), { lod: farLod }); far.setScale(1); if (material) far.setMaterial(material); far.group.visible = false; g.add(far.group); }
+      { const sp = specOf(heroId, p, c); attachHeld(near, heroId, sp); if (far) attachHeld(far, heroId, sp); } // (0.28.1: blades, pistols, the shield disc)
     },
     /** Draw the lighter copy (true) or the full one (false). A full hero is 40,000 to 50,000 triangles; from across a street nobody can tell. */
     setFar(on) { if (!far || on === av.isFar) return; av.isFar = on; near.group.visible = !on; far.group.visible = on; body = on ? far : near; av.body = body; },
@@ -97,7 +99,9 @@ export function makeAvatar(heroId, pal, { name = '', cos = null, material = null
       const vf = v.x * _f.x + v.z * _f.z, vr = v.x * -_f.z + v.z * _f.x, cl = (x, m) => Math.max(-m, Math.min(m, x)); // speed forward and to the right of where you face
       body.animate(dt, { state, speed: hs, ik: (ik.L || ik.R) ? ik : null, curls: extra.curls || null, spread: extra.spread || null, float: false, tilt: { pitch: -cl(vf * 0.03, 0.35), roll: -cl(vr * 0.035, 0.3) } });
     },
-    dispose() { for (const b of [near, far]) if (b) b.dispose(); g.parent && g.parent.remove(g); },
+    /** Show what is in their hands (bits from the hero's heldBits()). */
+    showHeld(bits) { showHeld(near, bits); showHeld(far, bits); },
+    dispose() { for (const b of [near, far]) if (b) { disposeHeld(b); b.dispose(); } g.parent && g.parent.remove(g); },
   };
   av.build(pal, cos);
   if (name) { tag = makeTag(name, heroId === 'monkey' ? 0xffd24a : (pal ? pal.glow : 0xffffff)); tag.position.set(0, body.eyeHeight + 0.42, 0); g.add(tag); av.tag = tag; }

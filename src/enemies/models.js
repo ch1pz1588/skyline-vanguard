@@ -32,11 +32,23 @@ export function merged(parts) {
 export function demonMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000 });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>',
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vObj = position;');
+    // 0.28.1: a hide, not plastic: a coarse wrinkled relief over a fine grain, fixed to the body, fading out before it would shimmer
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying float vGlow;
+varying vec3 vObj;
+float dmH(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float n = dot(i, vec3(1.0, 57.0, 113.0));
+  vec4 h = fract(sin(vec4(n, n + 1.0, n + 57.0, n + 58.0)) * 43758.5453), k = fract(sin(vec4(n + 113.0, n + 114.0, n + 170.0, n + 171.0)) * 43758.5453);
+  vec4 m = mix(h, k, f.z); vec2 q = mix(m.xy, m.zw, f.y); return mix(q.x, q.y, f.x); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { float fw = length(fwidth(vObj)), fa = 1.0 - smoothstep(0.2, 0.55, fw * 45.0), fb = 1.0 - smoothstep(0.2, 0.55, fw * 110.0);
+    float h = ((abs(dmH(vObj * 45.0) - 0.5) * 2.0) * 0.7 * fa + (dmH(vObj * 110.0) - 0.5) * 0.3 * fb) * (1.0 - vGlow);
+    if (fa > 0.001) { vec2 dH = vec2(dFdx(h), dFdy(h)) * 0.0045; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+      float det = dot(sx, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2)); } }`)
+      .replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\nfloat rimF = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);\ntotalEmissiveRadiance += vColor.rgb * vGlow * 1.7 + vec3(0.42, 0.24, 0.62) * pow(rimF, 2.6) * 0.5;');
   };
-  m.customProgramCacheKey = () => 'sv-demon-v1';
+  m.customProgramCacheKey = () => 'sv-demon-v2';
   return m;
 }
 

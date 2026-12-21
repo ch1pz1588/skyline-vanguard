@@ -85,7 +85,17 @@ export class Game {
     // menu text is drawn on canvases: once the web font arrives, redraw so it does not stay in the fallback font
     if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('600 40px "Barlow Condensed"'), document.fonts.load('700 40px "Barlow Condensed"')]).then(() => { this.hub.con.invalidate(); this.pause.panel.invalidate(); this.title.panel.invalidate(); this.hud.vitals.invalidate(); this.hud.main.invalidate(); }).catch(() => {});
     this.destruct = new Destruction(this); this.civs = new Civilians(this);
-    progress(0.8); this.setHero(Save.data.form || 'monkey', true); progress(1);
+    progress(0.8); this.setHero(Save.data.form || 'monkey', true); this.warmShaders(); progress(1);
+    if (modelsReady && modelsReady.then) modelsReady.then(() => this.warmShaders()).catch(() => {}); // (the model heroes' materials arrive a moment later)
+  }
+  /** 0.28.1: build every shader that something in the scene could need, now, instead of the first time it is drawn. Many things wait hidden until they
+   *  are used (the fireballs, the beams, an ultimate's meshes), and drawing one for the first time made the game stop while its shader was built: up to
+   *  46 ms in the emulator, more on a headset. Everything hidden is shown for the moment it takes to compile, then hidden again, in the same frame. */
+  warmShaders() {
+    const R = this.renderer; if (!R || !R.compile || !this.scene || !this.camera) return 0; const hid = []; const p0 = R.info && R.info.programs ? R.info.programs.length : 0;
+    this.scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+    try { R.compile(this.scene, this.camera); } catch (e) { this.reportError && this.reportError(e); } finally { for (const o of hid) o.visible = false; }
+    const made = (R.info && R.info.programs ? R.info.programs.length : 0) - p0; this.warmed = (this.warmed || 0) + made; return made;
   }
   heroIds() { return FORM_IDS; }
   get inSquad() { return !!(this.net && this.net.status === 'connected' && this.net.peers.size > 0); }
@@ -138,6 +148,7 @@ export class Game {
     if (this.hero) { this.hero.exit(); this.hero.dispose && this.hero.dispose(); }
     Save.data.selected = id; if (HEROES[id] && Save.isUnlocked(id, Settings.get('unlockAll'))) Save.data.form = id; this.hero = makeHero(this, id); if (!silent || this.mode !== 'attract') this.hero.enter(); else this.hero.exit();
     if (this.mode === 'attract') this.hero.exit(); Save.commit(); this.net && this.net.sendHello();
+    if (this.ready || this.frames > 0) this.warmShaders(); // (the new hero's hidden pieces: its ultimate's first use no longer stops the game)
   }
   /**
    * Change form: the monkey or a hero you have collected. The spirit of the new form circles you and dives in, then the swap happens:

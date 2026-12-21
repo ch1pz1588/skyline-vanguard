@@ -54,6 +54,7 @@ export class Mirror {
     const l = rig.hands[0], r = rig.hands[1], yaw = Math.atan2(-rig.headDir.x, -rig.headDir.z), P = g.player;
     for (let i = 0; i < 2; i++) { const hd = H.hands && H.hands[i], k = i ? 'R' : 'L'; if (hd) { for (let j = 0; j < 5; j++) this.curls[k][j] = hd.curls[j]; this.spread[k] = hd.spread ?? 0.4; } }
     const bits = propsOf(H), props = av.body.props; if (props.hammer) props.hammer.visible = !(bits & 1); if (props.shield) props.shield.visible = !(bits & 2); if (props.blaze) props.blaze.visible = !!(bits & 4); if (props.limiter) { props.limiter.visible = !(bits & 4); props.limiter.userData.glow.material.opacity = Math.min(1, (H.heat || 0) * 0.9); } // (Redline: the plate off, the core blazing; its louvres glow with the heat)
+    av.showHeld(H.heldBits ? H.heldBits() : 0); // (0.28.1: what is in your hands is in the reflection's hands too)
     av.pose(rig.head, yaw, l.present ? P.handVis(0) : null, l.present ? l.quat : null, r.present ? P.handVis(1) : null, r.present ? r.quat : null, { vel: P.vel, curls: this.curls, spread: this.spread, dt, air: !P.grounded && P.vel.length() > 3 });
     this.root.matrix.copy(this.flip); this.root.updateMatrixWorld(true);
   }
