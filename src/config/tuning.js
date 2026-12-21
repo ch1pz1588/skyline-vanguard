@@ -42,7 +42,7 @@ export const T = {
     // Hover: hold Grip in the air after a boost; drains energy; refills on the ground, or after a pause in the air
     hoverCost: 9, hoverDrag: 0.7, regenDelay: 1.2, groundRegen: 90, airRegen: 24, hoverRestart: 25,
     // Cosmic Missile Barrage: hands together (within ultTogether metres), hold both grips + both triggers until the big crosshair turns red, then push both hands forward
-    ultTogether: 0.42, ultCharge: 1.1, pushDist: 0.18, ultTime: 3.2, ultRate: 0.075, missileDamage: 42, missileRadius: 4, missileSpeed: 40, lockCone: 32, lockRange: 110, maxLocks: 6,
+    ultTogether: 0.42, ultCharge: 1.1, pushDist: 0.18, ultTime: 3.2, ultRate: 0.075, missileDamage: 30, missileRadius: 4, missileSpeed: 40, lockCone: 32, lockRange: 110, maxLocks: 6,
   },
   redline: {
     // where a hand counts as "beside the ear" (metres from the middle of the head: near, out to the side, not out in front, not far above or below)
@@ -62,7 +62,7 @@ export const T = {
     // in the air the beam pushes you the other way
     jetAccel: 34, jetGravity: 0.45, jetMax: 26,
     // Unleashed: pull the plate off (the hand must travel pullDist away from where it took hold)
-    pullDist: 0.16, groundPush: 11, groundPushMax: 3.4, ultFrom: 0.7, ultRamp: 0.33, ultRampMax: 2, ultKnock: 7, ultTime: 6, ultDps: 320, ultWidth: 2.6, ultNear: 1.8, ultRange: 150, ultGravity: 0.3,
+    pullDist: 0.16, groundPush: 11, groundPushMax: 3.4, ultFrom: 0.7, ultRamp: 0.33, ultRampMax: 2, ultKnock: 7, ultTime: 6, ultDps: 210, ultWidth: 2.6, ultNear: 1.8, ultRange: 150, ultGravity: 0.3,
   },
   enemy: {
     hpMul: 1.65, bossHpMul: 1.3, // 0.19: enemies last longer (asked for: 'more durable, not damage sponges'). Players' damage is unchanged

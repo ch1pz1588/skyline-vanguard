@@ -92,6 +92,10 @@ Hand tracking (no controllers) also works: pinch = trigger, fist = grip, thumb +
 - **Thread Runner:** 3 web balls a second.
 - **Boss quests:** The Wall-Breaker (north-west) and The Hex Matron (north): the diamonds on the map. Watch the rings on the street and her orbs.
 
+### 0.28.1: what changed
+
+No controls changed. Some numbers did (see `STATUS.md`, Balance): Shadowclaw's and Voidfang's claws hit harder, Chaos Weaver's bolts fire five a second, Aetherion's and Redline's ultimates do less damage, Rift Runner's does more.
+
 ### 0.28.0: the seven new heroes
 
 All seven use the same four inputs (my choice; the briefs gave none):

@@ -10,6 +10,7 @@ import { clamp, rand, damp } from '../core/util.js';
 import { geometryFor, demonMaterial, wingGeometry } from './models.js';
 import { blobShadows } from '../world/blob.js';
 
+const _uw = new THREE.Vector3(), _uw2 = new THREE.Vector3();
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _push = { x: 0, y: 0, z: 0 };
 const WHITE = new THREE.Color(0xffffff);
 const STATUS_KEYS = ['slow', 'burn', 'poison', 'mark', 'weak', 'fear', 'lift', 'freeze', 'shock'];
@@ -134,14 +135,32 @@ export class Enemy {
    * corner of the building: it follows the wall until the way it wants to go is open again. If the wall-following way is shut as well
    * (an inside corner) it turns round and follows the wall the other way. A single refused step starts nothing, so a shove still moves it.
    */
-  walkStep(dt) {
+  walkStep(dt) { this.walkStep0(dt); this.unwall(); }
+  /** 0.28.1: the step test above looks only straight ahead, so a wide body sliding along a wall at an angle could end up half inside it (a brute's
+   *  middle was found 5 cm from building walls). After each step the body is pushed back out sideways, to 60% of its radius (the outer part of a body
+   *  may brush a wall; a brute still fits between a lamp post and a shop front): never up or down, so a walker on a kerb stays on it. */
+  /** How far the body would have to be pushed sideways to stand at (x, z) without overlapping anything. */
+  overlap(x, z) { const p = _uw.set(x, this.pos.y + 0.15, z); if (!this.g.collision.pushSphere(p, this.radius * 0.6)) return 0; return Math.hypot(p.x - x, p.z - z); }
+  unwall() { const p = _uw.copy(this.pos); p.y += 0.15; if (this.g.collision.pushSphere(p, this.radius * 0.6)) { this.pos.x = p.x; this.pos.z = p.z; this.unwalled = (this.unwalled || 0) + 1; } }
+  walkStep0(dt) {
     const v = this.vel, sp = Math.hypot(v.x, v.z); if (sp < 1e-4) return;
-    const px = this.pos.x, pz = this.pos.z, nx = px + v.x * dt, nz = pz + v.z * dt, ok = (x, z) => this.stepTo(x, z) >= 0 && this.wallFree(x, z);
+    const px = this.pos.x, pz = this.pos.z, nx = px + v.x * dt, nz = pz + v.z * dt, here = this.overlap(px, pz), ok = (x, z) => this.stepTo(x, z) >= 0 && this.wallFree(x, z) && this.overlap(x, z) <= here + 0.01; // (0.28.1: and the whole body fits there, not just the line ahead of its middle: a step may get it out of something, never more than a centimetre further in)
     if (ok(nx, nz)) { this.pos.x = nx; this.pos.z = nz; this.stuckT = 0; this.detT = 0; return; } // the way it wants to go (or is knocked) is open: any detour is over
+    // 0.28.1: not open, but the body can slide: find which way the thing it runs into pushes it back, and step along that surface instead (along a wall,
+    // round a corner), as long as that still gets it on its way. (Not while it is already following a wall round a building: the detour carries it.)
+    if (!(this.detT > 0) && this.stepTo(nx, nz) >= 0) { const q = _uw2.set(nx, this.pos.y + 0.15, nz); if (this.g.collision.pushSphere(q, this.radius * 0.6)) {
+      let ex = q.x - nx, ez = q.z - nz; const el = Math.hypot(ex, ez);
+      if (el > 1e-6) { ex /= el; ez /= el; const vn = v.x * ex + v.z * ez; let tx = v.x - vn * ex, tz = v.z - vn * ez; const tl = Math.hypot(tx, tz);
+        if (vn < 0 && tl > 0.05 * sp) { const L = sp * dt; tx = tx / tl * L; tz = tz / tl * L; const sx = px + tx, sz = pz + tz;
+          if (tx * v.x + tz * v.z > 0 && this.stepTo(sx, sz) >= 0 && this.overlap(sx, sz) <= here + 0.01 && this.g.collision.clear(px, q.y, pz, sx, q.y, sz)) { this.pos.x = sx; this.pos.z = sz; this.stuckT = 0; this.slid = (this.slid || 0) + 1; return; } } } } }
     this.blockedN = (this.blockedN || 0) + 1; this.stuckT = (this.stuckT || 0) + dt; if (!this.detSide) this.detSide = Math.random() < 0.5 ? -1 : 1;
     if (this.detT > 0) { // following the wall round the building
       const s = Math.max(sp, this.cfg.speed * 0.7), dx = px + this.detX * s * dt, dz = pz + this.detZ * s * dt;
       if (ok(dx, dz)) { this.pos.x = dx; this.pos.z = dz; return; }
+      // 0.28.1: something small in the way along the wall (a lamp post a metre off a shop front): squeeze in toward the wall and past it before giving up on this way
+      const wx = this.detX ? 0 : Math.sign(v.x), wz = this.detZ ? 0 : Math.sign(v.z), q = s * dt * 0.7;
+      if ((wx || wz) && ok(dx + wx * q, dz + wz * q)) { this.pos.x = dx + wx * q; this.pos.z = dz + wz * q; this.squeezed = (this.squeezed || 0) + 1; return; }
+      if ((wx || wz) && ok(px + wx * q, pz + wz * q)) { this.pos.x = px + wx * q; this.pos.z = pz + wz * q; this.squeezed = (this.squeezed || 0) + 1; return; }
       this.detSide = -this.detSide; this.detX = -this.detX; this.detZ = -this.detZ; return; // that way is shut too (an inside corner): back the other way
     }
     const okX = Math.abs(v.x) > 0.05 && ok(nx, pz), okZ = Math.abs(v.z) > 0.05 && ok(px, nz);
