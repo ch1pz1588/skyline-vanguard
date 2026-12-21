@@ -36,6 +36,7 @@ const AURA = new THREE.IcosahedronGeometry(0.1, 1);
 const GAMMA = 0x5dff6a, RAD = Math.PI / 180, YUP = new THREE.Vector3(0, 1, 0);
 
 const _o2 = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3();
 export class Earthshatter extends KitHero {
   constructor(g, id) {
     super(g, id); this.punchCd = [0, 0]; this.poundCd = 0; this.quakeCd = 0; this.four = new FourCharge(this, C.charge); this.raised = false; this.reticle = null;
@@ -154,13 +155,32 @@ export class Earthshatter extends KitHero {
       } else if (grip && !was[i] && !h.triggerHeld && !this.four.held) {
         const b = D.grabbable(w.pos, C.grabReach * sz, g.rig.head);
         if (b) { const mesh = D.take(b, true, i); g.scene.add(mesh); held[i] = mesh; this.grabs = (this.grabs || 0) + 1; g.sfx.play('stomp', w.pos, 0.6, 1.3); g.input.pulse(i, 1, 120); g.hud && g.hud.toast(b.type === 'car' ? 'GOT A CAR' : 'GOT A ROCK', 0x9dff5a, 0.7); }
+        else this.grabFoe(i);
       }
-      was[i] = grip;
+      this.foeTick(i, grip, dt); was[i] = grip;
     }
   }
+  // ---- 0.28: he can pick demons up. His hand has to be ON the demon (within his reach of it, with a clear line from his head), bosses and brutes
+  // are too heavy, and what he holds is let go when he opens his hand, when it dies, or after 5 seconds. Swing and let go to throw it.
+  grabFoe(i) {
+    const g = this.g, w = g.rig.hands[i], sz = g.rig.size || 1, h = g.rig.head; let best = null, bd = C.grabReach * sz * 0.8; this.foes = this.foes || [null, null];
+    g.enemies.inRadius(w.pos, bd, (e, d) => { if (e.passive || e.heavy || !e.alive || e === this.foes[1 - i] || d >= bd) return; if (!g.collision.clear(h.x, h.y, h.z, e.pos.x, e.pos.y, e.pos.z)) { this.blockedFoe = (this.blockedFoe || 0) + 1; return; } best = e; bd = d; }, false);
+    if (!best) return false; this.foes[i] = best; this.foeT = this.foeT || [0, 0]; this.foeT[i] = 0; this.foeGrabs = (this.foeGrabs || 0) + 1; g.sfx.play('stomp', w.pos, 0.6, 1.5); g.input.pulse(i, 1, 120); g.hud && g.hud.toast('GOT ONE', 0x9dff5a, 0.7); return true;
+  }
+  foeTick(i, grip, dt) {
+    const g = this.g, P = g.player, e = this.foes && this.foes[i]; if (!e) return; const w = g.rig.hands[i], sz = g.rig.size || 1; this.foeT[i] += dt;
+    const tgt = _o2.copy(w.pos).addScaledVector(w.dir, (e.radius || 0.6) + 0.35 * sz);
+    if (!e.alive || !grip || this.foeT[i] > 5 || P.dead) { this.foes[i] = null; if (!e.alive) return;
+      const sp = w.rel.length(), v = _t1.copy(w.rel); if (sp > C.tossMin * sz * 0.5) v.multiplyScalar(clamp(sp * C.tossK, C.tossLo, C.tossHi) / sp).add(P.vel); else v.set(0, 2, 0);
+      e.throwAt(v.clone(), sp > C.tossMin * sz * 0.5 ? 70 * this.pow({ slot: 0 }) * (1 + this.mod('toss')) : 0); this.foeTosses = (this.foeTosses || 0) + 1; this.lastFoeToss = { sp: +v.length().toFixed(1), kind: e.kind }; g.sfx.play('whoosh', w.pos, 0.9, 0.6); g.input.pulse(i, 0.8, 90); return; }
+    // it is carried by throwing it at the hand again and again (the same message the squad leader's game already understands)
+    if ((this.foeT[i] * 6 | 0) !== ((this.foeT[i] - dt) * 6 | 0) || this.foeT[i] <= dt) e.throwAt(_t1.copy(tgt).sub(e.pos).multiplyScalar(6).clampLength(0, 40).add(_t2.set(0, 1.2, 0)).clone(), 0);
+  }
+  /** 0.28: his jumps carry. Off the ground with some speed, he keeps 30% more of his ground speed and gets a push the way he is looking. */
+  onLaunch(v) { super.onLaunch(v); const g = this.g, P = g.player; if (!(v > 3 && P.vel.y > 1)) return; const f = _o2.copy(g.rig.headDir).setY(0); if (f.lengthSq() < 1e-4) return; f.normalize(); const hs = Math.hypot(P.vel.x, P.vel.z), along = P.vel.x * f.x + P.vel.z * f.z; if (hs > 1 && along < 0.3 * hs) return; P.vel.x = P.vel.x * 1.3 + f.x * 2.5; P.vel.z = P.vel.z * 1.3 + f.z * 2.5; this.carried = (this.carried || 0) + 1; }
   /** Where a thrown car or rock landed: everything near it is hit (cars and buildings included). */
   tossHit(p, I) { const g = this.g, E = el('earth'), R = I.blast; this.tossHits = 0; g.enemies.inRadius(p, R, (e, d) => { if (strike(this, e, I.dmg * (1 + this.mod('toss')) * this.pow({ slot: 0 }) * (1 - 0.5 * d / R), p, E, { knock: _o2.copy(e.pos).sub(p).setY(0).normalize().multiplyScalar(10).setY(6) }) > 0) this.tossHits++; if (e.alive && !e.passive) e.stunFor(0.6); }); this.lastTossHit = { n: this.tossHits, x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1) }; }
-  dropAll() { const D = this.g.destruct; if (!this.held || !D) return; for (let i = 0; i < 2; i++) if (this.held[i]) { D.toss(this.held[i], this.held[i].position, _o2.set(0, 0, 0)); this.held[i] = null; } }
+  dropAll() { if (this.foes) this.foes[0] = this.foes[1] = null; const D = this.g.destruct; if (!this.held || !D) return; for (let i = 0; i < 2; i++) if (this.held[i]) { D.toss(this.held[i], this.held[i].position, _o2.set(0, 0, 0)); this.held[i] = null; } }
   /** How far he has fallen: the highest point since he last stood on something, less where he landed. */
   fallTick() {
     const g = this.g, P = g.player, down = P.grounded || P.planted;

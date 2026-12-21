@@ -36,6 +36,28 @@ class Wreck extends Enemy {
   die() {} applyStatus() {} stunFor() {} throwAt() {} ai() {} stunned() {} update() {} remoteHit() {} summon() {}
 }
 
+/** 0.28: a burnt-out car, made from the real car model: the roof crushed and sagging to one corner, the nose pushed in, the panels dented, the paint
+ *  burnt off to soot with rust and bare metal showing and some of the old colour left low down. One shared shape; each wreck is tinted by its own paint. */
+function wreckGeometry(src) {
+  const g = src.clone(), p = g.attributes.position, n = g.attributes.normal, N = p.count, col = new Float32Array(N * 3), old = g.attributes.color; let y1 = 0, z1 = 0;
+  const hsh = (x, y, z) => { const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return h - Math.floor(h); };
+  const ns = (x, y, z) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz), l = (a, b, t) => a + (b - a) * t, c = (a, b, d) => hsh(ix + a, iy + b, iz + d); return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w) * 2 - 1; };
+  for (let i = 0; i < N; i++) { y1 = Math.max(y1, p.getY(i)); z1 = Math.max(z1, Math.abs(p.getZ(i))); }
+  for (let i = 0; i < N; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const hi = Math.max(0, y - y1 * 0.55) / (y1 * 0.45), d = ns(x * 2.2, y * 2.2, z * 2.2);
+    y -= hi * y1 * (0.2 + 0.1 * Math.sin(x * 1.4 + 0.6) + 0.08 * Math.sin(z * 0.9));           // the roof, crushed and sagging
+    if (z > z1 * 0.55) z = z1 * 0.55 + (z - z1 * 0.55) * 0.68;                                // the nose, pushed in
+    if (n) { x -= n.getX(i) * 0.05 * d; y -= n.getY(i) * 0.03 * d; z -= n.getZ(i) * 0.05 * d; } // dents
+    if (y < y1 * 0.16) y *= 0.55;                                                           // it sits on its rims
+    p.setXYZ(i, x, y, z);
+    const paint = old ? (old.getX(i) + old.getY(i) + old.getZ(i)) / 3 : 0.5, glass = paint < 0.12, r = ns(x * 1.1 + 9, y * 1.5, z * 0.8), low = 1 - Math.min(1, y / (y1 * 0.5));
+    let c = [0.075, 0.07, 0.068]; const soot = 0.8 + 0.4 * d;
+    if (!glass) { if (r > 0.28) c = [0.36, 0.17, 0.08]; else if (r < -0.42) c = [0.3, 0.3, 0.32]; else if (low > 0.45 && r > -0.1) c = [0.42, 0.42, 0.42]; }
+    else c = [0.02, 0.02, 0.025];
+    col[i * 3] = c[0] * soot; col[i * 3 + 1] = c[1] * soot; col[i * 3 + 2] = c[2] * soot;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+}
 export class Destruction {
   constructor(g) {
     this.g = g; const D = T.destruct, city = g.city, col = g.collision; this.cars = []; this.blds = []; this.hot = new Set(); this.falling = []; this.count = { cars: 0, blds: 0, blocked: 0, respawned: 0 }; this.msgT = 0; this.wid = 9e6; this.rubbleN = 0; this.chunks = []; this.tossed = [];
@@ -212,7 +234,8 @@ export class Destruction {
     this.rubble.count = this.rubbleN; this.rubble.instanceMatrix.needsUpdate = true; this.rubble.instanceColor.needsUpdate = true;
   }
   update(dt) {
-    const g = this.g, D = T.destruct, head = g.rig.head; this.syncCars(); if (this.tossed.length) this.tossTick(dt); this.peerHeldTick(dt);
+    const g = this.g, D = T.destruct, head = g.rig.head; this.syncCars();
+    if (!this.wreckReady && g.city.sedanGeo) { const sg = g.city.sedanGeo([0.5, 0.5, 0.5]); if (sg) { this.husks.geometry = wreckGeometry(sg); this.wreckReady = true; } } if (this.tossed.length) this.tossTick(dt); this.peerHeldTick(dt);
     for (const rec of this.hot) { rec.hot -= dt; const e = rec.proxy; if (e) { e.hp = rec.hp; e.sync(dt); } if (rec.hot <= 0) { if (e) e.bar.visible = e.barFill.visible = false; this.hot.delete(rec); } }
     // falling buildings
     for (let i = this.falling.length - 1; i >= 0; i--) {
@@ -226,7 +249,9 @@ export class Destruction {
     let hn = 0;
     for (const r of this.cars) {
       if (!r.dead) continue; r.t -= dt; const d = r.d;
-      if (!r.noHusk && r.t > D.carRespawn - D.husk && hn < MAX_HUSK) { const left = r.t - (D.carRespawn - D.husk); _o.position.set(d.x, left < 1 ? -(1 - left) * 1.4 : 0, d.z); _o.rotation.set(0.04, d.yaw + 0.12, 0.07); _o.scale.set(1, 0.82, 1); _o.updateMatrix(); this.husks.setMatrixAt(hn++, _o.matrix); if (Math.random() < dt * 3) g.fx.puff(d.x, 1.3, d.z, 0, 1.6, 0, 0x1c1c20, 0.9, 2, 2.2, 0.45); }
+      if (!r.noHusk && r.t > D.carRespawn - D.husk && hn < MAX_HUSK) { const left = r.t - (D.carRespawn - D.husk), W = this.wreckReady; _o.position.set(d.x, left < 1 ? -(1 - left) * 1.4 : 0, d.z); _o.rotation.set(W ? 0.02 : 0.04, d.yaw + 0.12 + (r.id % 5 - 2) * 0.05, W ? 0.03 + (r.id % 3) * 0.02 : 0.07); _o.scale.set(1, W ? 1 : 0.82, 1); _o.updateMatrix();
+        if (W) { const cc = g.cityData.cars[r.id], pc = cc && cc.color ? cc.color : [0.5, 0.5, 0.5]; this.husks.setColorAt(hn, _c.setRGB(0.55 + pc[0] * 1.1, 0.55 + pc[1] * 1.1, 0.55 + pc[2] * 1.1)); this.husks.instanceColor.needsUpdate = true; }
+        this.husks.setMatrixAt(hn++, _o.matrix); if (Math.random() < dt * 3) g.fx.puff(d.x, 1.3, d.z, 0, 1.6, 0, 0x1c1c20, 0.9, 2, 2.2, 0.45); }
       if (r.t <= 0) { const lim = g.city.carLim, nx = d.horiz ? -lim * d.dir : d.x, nz = d.horiz ? d.z : -lim * d.dir; if (Math.hypot(nx - head.x, nz - head.z) < 50) { r.t = 3; continue; }
         d.x = nx; d.z = nz; d.v = d.speed; d.dead = false; r.dead = false; r.noHusk = false; r.hp = r.maxHp; if (r.proxy) r.proxy.alive = true; this.count.respawned++; }
     }

@@ -25,11 +25,11 @@ export const TRAINING = [
 export class Missions {
   constructor(g) {
     this.g = g; this.active = null; this.state = 'idle'; this.t = 0; this.objective = ''; this.sub = ''; this.beacons = []; this.targets = []; this.level = 1; this.events = 0; this.eventT = 20; this.wave = 0; this.waveWait = 0;
-    this.hostages = []; this.boss = null; this.endT = 0; this.kills = 0; this.group = new THREE.Group(); g.scene.add(this.group); this.beaconBeams = []; this.squad = false;
+    this.hostages = []; this.boss = null; this.boss2 = null; this.endT = 0; this.kills = 0; this.group = new THREE.Group(); g.scene.add(this.group); this.beaconBeams = []; this.squad = false;
   }
   get running() { return this.state === 'running'; }
   start(id) {
-    const g = this.g; this.stop(); const m = MISSION_BY_ID[id]; if (!m) return; g.enemies.auth = true; this.active = m; this.state = 'running'; this.t = 0; this.kills = 0; this.events = 0; this.eventT = 15; this.wave = 0; this.waveWait = 3; this.boss = null; this.hostages = []; this.targets = []; this.endT = 0;
+    const g = this.g; this.stop(); const m = MISSION_BY_ID[id]; if (!m) return; g.enemies.auth = true; this.active = m; this.state = 'running'; this.t = 0; this.kills = 0; this.events = 0; this.eventT = 15; this.wave = 0; this.waveWait = 3; this.boss = null; this.boss2 = null; this.hostages = []; this.targets = []; this.endT = 0;
     this.level = clamp(g.hero.level + Math.max(0, m.diff - 2), 1, T.xp.levelCap); this.setObjective(m.name);
     this.loc = m.at ? { x: m.at[0], z: m.at[1], y: m.y !== undefined ? m.y : Math.max(m.region === 'under' ? -40 : 0, g.collision.groundHeight(m.at[0], m.at[1], m.region === 'under' ? -36 : 1e4)) } : null; this.leashT = 0;
     if (m.region === 'under') this.loc = { x: -730, z: 760, y: -40 }; // (the fight is down in the halls, not at the cave mouth)
@@ -37,7 +37,7 @@ export class Missions {
     if (!Save.data.seenIntro) { // first mission ever: show the three most useful controls
       Save.data.seenIntro = true; Save.commit(); const c = g.hero.def.controls; [c[0], c[1], 'Menu: the button on your left wrist, or click both thumbsticks'].forEach((t, i) => setTimeout(() => { if (g.mode === 'world' && g.hud) g.hud.toast(t, 0x7fd8ff, 6); }, 1800 + i * 500));
     }
-    ({ roam: () => { this.setObjective('Free roam: find the hero spirits'); }, training: () => this.startTraining(), patrol: () => { this.setObjective('Patrol the city. Demon attacks will appear.'); }, heist: () => this.startHeist(), survival: () => { this.setObjective('Survive the drone swarm'); }, rescue: () => this.startRescue(), boss: () => this.startBoss(), race: () => this.startRace(), collect: () => this.startCollect(), clear: () => this.startClear(), eliminate: () => this.startEliminate(), defend: () => this.startDefend() })[m.kind]();
+    ({ roam: () => { this.setObjective('Free roam: find the hero spirits'); }, training: () => this.startTraining(), patrol: () => { this.setObjective('Patrol the city. Demon attacks will appear.'); }, heist: () => this.startHeist(), survival: () => { this.setObjective('Survive the drone swarm'); }, rescue: () => this.startRescue(), boss: () => this.startBoss(), race: () => this.startRace(), collect: () => this.startCollect(), clear: () => this.startClear(), eliminate: () => this.startEliminate(), defend: () => this.startDefend(), tour: () => this.startTour() })[m.kind]();
   }
   /** A squad member joins the host's mission: no spawning here, the host's enemies and objective are mirrored over the network. */
   startGuest(id) {
@@ -47,7 +47,7 @@ export class Missions {
   }
   stop() {
     if (this.df && this.df.mesh) { const m = this.df.mesh; m.parent && m.parent.remove(m); m.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } this.df = null; this.el = null;
-    clearTimeout(this.endTimer); this.train = null; this.g.props && this.g.props.board.invalidate(); this.g.enemies.auth = this.g.worldHost ? this.g.worldHost() : true; this.state = 'idle'; this.active = null; this.clearBeacons(); this.hostageGroupClear(); this.boss = null; this.g.enemies.clearActivity(); this.g.projectiles && this.g.projectiles.clearAll(); this.clearExtras(); this.loc = null;
+    clearTimeout(this.endTimer); this.train = null; this.g.props && this.g.props.board.invalidate(); this.g.enemies.auth = this.g.worldHost ? this.g.worldHost() : true; this.state = 'idle'; this.active = null; this.clearBeacons(); this.hostageGroupClear(); this.boss = null; this.boss2 = null; this.g.enemies.clearActivity(); this.g.projectiles && this.g.projectiles.clearAll(); this.clearExtras(); this.loc = null;
   }
   setObjective(a, b = '') { this.objective = a; this.sub = b; }
 
@@ -60,8 +60,10 @@ export class Missions {
     // (0.27: and never inside something solid: a car, a lamp post, a bus shelter. Up to eight other street points are tried)
     if (city) for (let k = 0; k < 8 && this.g.collision.inside(x, ref + feetOf(kind), z, 0.7); k++) { const p = randomStreetPoint(rng, cx, cz, r); x = clamp(p.x, -332, 332); z = clamp(p.z, -332, 332); this.respawnTries = (this.respawnTries || 0) + 1; }
     const gy = this.g.collision.groundHeight(x, z, ref + 4), y = (gy > -1e8 ? gy : ref) + feetOf(kind);
-    return this.g.enemies.spawn(kind, _v.set(x, y, z).clone(), lvl);
+    return this.tough(this.g.enemies.spawn(kind, _v.set(x, y, z).clone(), lvl));
   }
+  /** 0.28: a quest's demons have 60% more health for each player beyond the first, so a squad does not walk through it. */
+  tough(e) { const n = this.heads().length; if (e && n > 1 && !e.toughed) { e.toughed = n; const k = 1 + 0.6 * (n - 1); e.maxHp *= k; e.hp = e.maxHp; } return e; }
   spawnRoof(kind, box, lvl = this.level) { const x = rand(box.x0 + 3, box.x1 - 3), z = rand(box.z0 + 3, box.z1 - 3); return this.g.enemies.spawn(kind, _v.set(x, box.y1 + feetOf(kind), z).clone(), lvl); }
   spawnAir(cx, cz, r, lvl = this.level) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r; const ref = this.loc ? this.loc.y : 0, p = _v.set(cx + Math.cos(a) * d, ref + (ref < -10 ? rand(4, 18) : rand(12, 36)), cz + Math.sin(a) * d).clone(); if (ref > -1 && ref < 5 && Math.max(Math.abs(cx), Math.abs(cz)) < 330) { p.x = clamp(p.x, -332, 332); p.z = clamp(p.z, -332, 332); } let n = 0; while (this.g.collision.inside(p.x, p.y, p.z, 1.5) && n++ < 10) p.y += 14; return this.g.enemies.spawn('drone', p, lvl); }
   beacon(x, z, y = 0, hex = 0xffd24a) { const b = this.g.fx.beam(); b.set(_v.set(x, y, z), new THREE.Vector3(x, y + 260, z), 1.0, hex, 0.33); b.hex = hex; this.beaconBeams.push(b); return b; }
@@ -91,7 +93,12 @@ export class Missions {
     const g = this.g, m = this.active;
     if (m.boss) { // 0.27.3: a boss quest in the city: one boss, at the quest's site (never a second one while it is alive)
       const [x, z] = m.site || m.at, gy = Math.max(0, g.collision.groundHeight(x, z, 60)); this.loc = { x, y: gy, z }; this.beacon(x, z, gy, 0xff7a2f); this.setObjective(`Defeat ${m.bossName}`, 'Follow the beam');
-      if (!this.boss || !this.boss.alive) this.boss = g.enemies.spawn(m.boss, _v.set(x, gy + (m.boss === 'matron' ? 4.2 : 3.6), z).clone(), clamp(this.level, 1, 30)); return;
+      const lv = clamp(this.level + (m.lvlUp || 0), 1, 30);
+      if (!this.boss || !this.boss.alive) this.boss = this.tough(g.enemies.spawn(m.boss, _v.set(x, gy + (m.boss === 'matron' ? 4.2 : 3.6), z).clone(), lv));
+      // 0.28: a boss quest can have a second boss (both must fall) and escorts that are there from the start
+      this.boss2 = m.second ? this.tough(g.enemies.spawn(m.second, _v.set(x + 14, gy + (m.second === 'matron' ? 4.2 : 3.6), z + 6).clone(), lv)) : null;
+      for (const k of m.escorts || []) { if (k === 'drone') this.spawnAir(x, z, 14, lv); else this.spawnGround(k, x, z, 14, lv); }
+      return;
     }
     const W = g.world, far = !!(W && W.foundry), F = far ? W.foundry : LANDMARKS.foundry, y = far ? F.y : Math.max(0, g.collision.groundHeight(F.x, F.z, 1e4)); this.loc = { x: F.x, y, z: F.z }; this.beacon(F.x, F.z, y, 0xff7a2f); this.setObjective('Defeat the Foundry Titan', far ? 'Inside the Foundry on Mount Cinder' : 'At Foundry Plaza'); // (city only, 0.17: the Titan wakes at Foundry Plaza in the city)
     this.boss = g.enemies.spawn('titan', _v.set(F.x + 8, y + 8, F.z).clone(), clamp(this.level, 1, 30)); if (this.boss) this.boss.yaw = Math.PI / 2;
@@ -103,7 +110,7 @@ export class Missions {
     if (!this.running) return; this.t += dt; const m = this.active; const P = g.player;
     // fell out of the world / too far
     // leave an activity's area for 20 s and it is abandoned (patrols roam the whole city)
-    if (this.loc && m.kind !== 'patrol' && m.kind !== 'training') { const d = Math.hypot(g.rig.head.x - this.loc.x, g.rig.head.z - this.loc.z); if (d > 420) { this.leashT += dt; if (this.leashT > 20) { g.hud && g.hud.toast('ACTIVITY ABANDONED: you left the area', 0xff9a6b, 3); if (g.net && g.net.status === 'connected' && g.net.peers.size) g.net.sendMissionEnd({ ok: false }); this.stop(); return; } } else this.leashT = 0; }
+    if (this.loc && m.kind !== 'patrol' && m.kind !== 'training' && m.kind !== 'tour') { const d = Math.hypot(g.rig.head.x - this.loc.x, g.rig.head.z - this.loc.z); if (d > 420) { this.leashT += dt; if (this.leashT > 20) { g.hud && g.hud.toast('ACTIVITY ABANDONED: you left the area', 0xff9a6b, 3); if (g.net && g.net.status === 'connected' && g.net.peers.size) g.net.sendMissionEnd({ ok: false }); this.stop(); return; } } else this.leashT = 0; }
     switch (m.kind) {
       case 'roam': { const sp = g.spirits, carry = sp && (sp.held.some((o) => o && !Save.data.spirits[o.id]) || sp.orbs.some((o) => o.state === 'follow')), out = sp ? sp.list.filter((q) => q.state === 'world').length : 0;
         const title = sp && sp.storm.on ? 'Storm! A mythic spirit is above the highest spire' : carry ? 'Carry the spirit home: the Spirit Shrine at HQ' : out ? `Free roam: find the hero spirit${out > 1 ? 's' : ''} out here (${out})` : 'Free roam: no more spirits out here right now';
@@ -119,6 +126,7 @@ export class Missions {
       case 'clear': this.updateClear(dt); break;
       case 'eliminate': this.updateEliminate(dt); break;
       case 'defend': this.updateDefend(dt); break;
+      case 'tour': this.updateTour(dt); break;
     }
   }
   updatePatrol(dt) {
@@ -146,7 +154,7 @@ export class Missions {
     if (!E.arrived) { let d = 1e9; for (const h of this.heads()) d = Math.min(d, Math.hypot(h.x - L.x, h.z - L.z)); this.setObjective('Go to the demon nest', `${Math.round(d)} m away: follow the red beam`); if (d > 45) return; E.arrived = true; g.hud && g.hud.toast('DEFEAT THE DEMONS', 0xff5a4a, 1.4); g.sfx.play('alarm', null, 0.4); }
     const alive = this.aliveCount(), done = E.spawned - alive;
     // they come a handful at a time, never more than six at once, until the whole count has appeared
-    if (alive < 4 && E.spawned < E.total) { const n = Math.min(3, E.total - E.spawned); for (let i = 0; i < n; i++) { const k = E.spawned % 7 === 6 ? 'brute' : E.spawned % 14 === 3 ? 'ram' : E.spawned % 5 === 4 ? 'hexer' : E.spawned % 3 === 2 ? 'drone' : E.spawned % 4 === 1 ? 'grub' : 'thug'; if (k === 'drone') this.spawnAir(L.x, L.z, 24); else this.spawnGround(k, L.x, L.z, 26); E.spawned++; } }
+    if (alive < (this.active.hard ? 5 : 4) && E.spawned < E.total) { const n = Math.min(3, E.total - E.spawned); for (let i = 0; i < n; i++) { const q = E.spawned, A = this.active, k = A.easy ? (q % 5 === 4 ? 'thug' : 'grub') : A.hard ? (q % 5 === 4 ? 'brute' : q % 5 === 1 ? 'ram' : q % 3 === 0 ? 'hexer' : q % 2 ? 'drone' : 'thug') : q % 7 === 6 ? 'brute' : q % 14 === 3 ? 'ram' : q % 5 === 4 ? 'hexer' : q % 3 === 2 ? 'drone' : q % 4 === 1 ? 'grub' : 'thug'; if (k === 'drone') this.spawnAir(L.x, L.z, 24); else this.spawnGround(k, L.x, L.z, 26); E.spawned++; } }
     this.setObjective(`${this.active.name}: ${done} / ${E.total} defeated`, `${alive} in the fight`);
     if (E.spawned >= E.total && alive === 0 && this.state === 'running') this.complete();
   }
@@ -156,10 +164,10 @@ export class Missions {
     this.beacon(L.x, L.z, L.y, 0x5cd6ff); this.setObjective('Hold the Relay', 'Get to the blue beam before the first wave');
   }
   updateDefend(dt) {
-    const g = this.g, D = this.df, L = this.loc; if (!D || this.state !== 'running') return; const alive = this.aliveCount(); D.lamp.rotation.y += dt * 2;
+    const g = this.g, D = this.df, L = this.loc, m2 = this.active; if (!D || this.state !== 'running') return; const alive = this.aliveCount(); D.lamp.rotation.y += dt * 2;
     if (alive === 0) { D.wait -= dt; if (D.wait <= 0) {
       if (D.wave >= D.total) { this.complete(); return; } D.wave++; D.wait = 6; g.hud && g.hud.toast(`WAVE ${D.wave} / ${D.total}`, 0xffffff, 1.2); g.sfx.play('alarm', null, 0.4);
-      const n = 3 + D.wave; for (let i = 0; i < n; i++) { const e = this.spawnGround('thug', L.x, L.z, 44); if (e) { e.home.set(L.x, e.home.y, L.z); e.forRelay = true; } } if (D.wave >= 2) for (let i = 0; i < D.wave; i++) this.spawnAir(L.x, L.z, 40); if (D.wave >= 2) this.spawnGround('hexer', L.x, L.z, 44); if (D.wave === 3) this.spawnGround('ram', L.x, L.z, 40); if (D.wave === D.total) this.spawnGround('brute', L.x, L.z, 40);
+      const n = 3 + D.wave; for (let i = 0; i < n; i++) { const e = this.spawnGround('thug', L.x, L.z, 44); if (e) { e.home.set(L.x, e.home.y, L.z); e.forRelay = true; } } if (D.wave >= 2) for (let i = 0; i < D.wave; i++) this.spawnAir(L.x, L.z, 40); if (D.wave >= 2) this.spawnGround('hexer', L.x, L.z, 44); if (D.wave === 3 || (m2.hard && D.wave >= 3)) this.spawnGround('ram', L.x, L.z, 40); if (D.wave === D.total || (m2.hard && D.wave >= 5)) this.spawnGround('brute', L.x, L.z, 40);
     } }
     // demons that get to the relay tear at it: each one within 7 m takes 2% a second
     let at = 0; for (const e of g.enemies.list) { if (!e.alive || e.passive || e.ambient) continue; if (Math.hypot(e.pos.x - L.x, e.pos.z - L.z) < 7 && Math.abs(e.pos.y - L.y) < 8) at++; }
@@ -167,6 +175,17 @@ export class Missions {
     D.lamp.material.color.setHex(at ? 0xff5a4a : 0x5cd6ff);
     this.setObjective(`Hold the Relay: wave ${Math.max(1, D.wave)} of ${D.total}`, `Relay ${Math.ceil(D.hp / D.max * 100)}%   ${alive ? alive + ' demons left' + (at ? ' (' + at + ' AT THE RELAY)' : '') : D.wave >= D.total ? 'Holding...' : 'Next wave in ' + Math.max(0, Math.ceil(D.wait))}`);
     if (D.hp <= 0) this.fail('the relay was destroyed');
+  }
+  // ---- 0.28: a quest that sends you across the city: go to each beam in turn and clear what is there
+  startTour() { this.tour = { k: 0, sites: this.active.sites, on: false }; this.tourGo(); }
+  tourGo() { const g = this.g, T = this.tour, s = T.sites[T.k], gy = Math.max(0, g.collision.groundHeight(s[0], s[1], 1e4)); this.loc = { x: s[0], y: gy, z: s[1] }; this.clearBeacons(); this.beacon(s[0], s[1], gy, 0xffd24a); T.on = false; }
+  updateTour(dt) {
+    const g = this.g, T = this.tour, L = this.loc, N = T ? T.sites.length : 0, name = this.active.name; if (!T || this.state !== 'running') return;
+    if (!T.on) { let d = 1e9; for (const h of this.heads()) d = Math.min(d, Math.hypot(h.x - L.x, h.z - L.z)); this.setObjective(`${name}: stop ${T.k + 1} of ${N}`, `${Math.round(d)} m away: follow the gold beam`); if (d > 40) return;
+      T.on = true; g.hud && g.hud.toast(`STOP ${T.k + 1} OF ${N}: CLEAR THE DEMONS`, 0xffd24a, 1.6); g.sfx.play('alarm', null, 0.4); const n = 4 + T.k * 2;
+      for (let i = 0; i < n; i++) { const k = i % 4 === 3 ? 'drone' : i % 5 === 2 ? 'hexer' : i % 3 === 1 ? 'grub' : 'thug'; if (k === 'drone') this.spawnAir(L.x, L.z, 20); else this.spawnGround(k, L.x, L.z, 22); } if (T.k >= 2) this.spawnGround('ram', L.x, L.z, 20); if (T.k === N - 1) this.spawnGround('brute', L.x, L.z, 20); return; }
+    const alive = this.aliveCount(); this.setObjective(`${name}: stop ${T.k + 1} of ${N}`, `${alive} demons left here`);
+    if (alive === 0) { T.k++; if (T.k >= N) { this.complete(); return; } g.hud && g.hud.toast(`STOP ${T.k} CLEAR. ON TO THE NEXT`, 0x7dffa0, 2); g.sfx.play('confirm', null, 0.7); this.tourGo(); }
   }
   /** Remember that a mission was won (the map ticks it). */
   markDone(id) { if (!id) return; Save.data.done = Save.data.done || {}; Save.data.done[id] = (Save.data.done[id] || 0) + 1; Save.commit(); }
@@ -176,12 +195,12 @@ export class Missions {
     if (this.stage === 2 && left === 0) this.complete();
   }
   updateSurvival(dt) {
-    const g = this.g; const left = this.aliveCount(); const p = this.loc || g.rig.head; const R = this.active && this.active.region === 'dimension' ? 16 : 1;
+    const g = this.g; const left = this.aliveCount(); const p = this.loc || g.rig.head; const R = this.active && this.active.region === 'dimension' ? 16 : 1, NW = (this.active && this.active.waves) || 5, hard = !!(this.active && this.active.hard);
     if (left === 0) { this.waveWait -= dt; if (this.waveWait <= 0) {
-      if (this.wave >= 5) { this.complete(); return; } this.wave++; this.waveWait = 5; const n = 3 + this.wave * 2; g.hud && g.hud.toast(`WAVE ${this.wave} / 5`, 0xffffff, 1.2);
+      if (this.wave >= NW) { this.complete(); return; } this.wave++; this.waveWait = 5; const n = 3 + Math.min(this.wave, 6) * 2; g.hud && g.hud.toast(`WAVE ${this.wave} / ${NW}`, 0xffffff, 1.2); if (hard && this.wave >= 5) { this.spawnGround('ram', p.x, p.z, 40); this.spawnGround('hexer', p.x, p.z, 45); } if (hard && this.wave === NW) this.spawnGround('brute', p.x, p.z, 40);
       for (let i = 0; i < n; i++) this.spawnAir(p.x, p.z, R > 1 ? 30 : 55); if (this.wave >= 3) for (let i = 0; i < this.wave - 1; i++) this.spawnGround('thug', p.x, p.z, R > 1 ? R : 50); if (this.wave >= 2 && R === 1) this.spawnGround('hexer', p.x, p.z, 45); if (this.wave === 3 && R === 1) this.spawnGround('ram', p.x, p.z, 40); if (this.wave >= 4 && R === 1) this.spawnGround('brute', p.x, p.z, 40);
     } }
-    this.setObjective(`${this.active.name} - wave ${Math.max(1, this.wave)} of 5`, left ? `${left} enemies left` : `Next wave in ${Math.max(0, Math.ceil(this.waveWait))}`);
+    this.setObjective(`${this.active.name} - wave ${Math.max(1, this.wave)} of ${NW}`, left ? `${left} enemies left` : `Next wave in ${Math.max(0, Math.ceil(this.waveWait))}`);
   }
   updateRescue(dt) {
     const g = this.g; const left = this.aliveCount(); const heads = [g.rig.head]; if (g.net) for (const p of g.net.peers.values()) if (p.head) heads.push(p.head); let freed = 0;
@@ -194,7 +213,7 @@ export class Missions {
     if (freed >= 3) this.complete();
   }
   updateBoss(dt) {
-    const b = this.boss; if (b && b.alive) { this.setObjective(this.active.boss ? `Defeat ${this.active.bossName}` : 'Defeat the Foundry Titan', this.active.boss ? `${Math.ceil(b.hp / b.maxHp * 100)}% health left${b.phase === 2 ? '  -  ENRAGED' : ''}` : `Phase ${b.phase}`); } else if (this.boss && !this.boss.alive && this.state === 'running') { /* handled in onKill */ }
+    const b0 = this.boss, b2 = this.boss2, b = b0 && b0.alive ? b0 : b2 && b2.alive ? b2 : b0; if (b0 && b2 && b0.alive && b2.alive) { this.setObjective(`Defeat ${this.active.bossName}`, `${b0.bossName ? 'Kragmaw' : 'First'} ${Math.ceil(b0.hp / b0.maxHp * 100)}%   -   Matron ${Math.ceil(b2.hp / b2.maxHp * 100)}%`); return; } if (b && b.alive) { this.setObjective(this.active.boss ? `Defeat ${this.active.bossName}` : 'Defeat the Foundry Titan', this.active.boss ? `${Math.ceil(b.hp / b.maxHp * 100)}% health left${b.phase === 2 ? '  -  ENRAGED' : ''}` : `Phase ${b.phase}`); } else if (this.boss && !this.boss.alive && this.state === 'running') { /* handled in onKill */ }
   }
   // ---- open-world activity kinds ----
   /** A course of glowing rings to fly, swing or climb through in order before the clock runs out. */
@@ -287,7 +306,7 @@ export class Missions {
   }
   onKill(e) {
     this.kills++; const g = this.g; g.spirits && g.spirits.onEnemyDown(e); // wild spirits, and the boss's spirit
-    if (this.active && this.active.kind === 'boss' && (e.kind === 'titan' || e === this.boss || e.kind === this.active.boss)) { setTimeout(() => this.complete(true), 2600); this.state = 'ending'; }
+    if (this.active && this.active.kind === 'boss' && (e.kind === 'titan' || e === this.boss || e === this.boss2 || e.kind === this.active.boss || e.kind === this.active.second)) { const other = e === this.boss2 || (this.active.second && e.kind === this.active.second && e !== this.boss) ? this.boss : this.boss2; if (this.active.second && other && other.alive) { g.hud && g.hud.toast('ONE DOWN. ONE TO GO', 0xff7a2f, 2); } else if (this.state === 'running') { setTimeout(() => this.complete(true), 2600); this.state = 'ending'; } }
     if (e.kind !== 'titan' && !e.isBoss && g.player && Math.random() < 0.12) { g.player.heal(g.player.maxHp * 0.12); g.fx.number(e.pos.clone().setY(e.pos.y + 1.8), '+HP', 0x7dffa0, 0.3); }
   }
   /** Knocked out: back on your feet at the nearest beacon you have found. Solo, a boss fight, race, hunt or vault breach fails. */

@@ -62,7 +62,7 @@ export const T = {
     // in the air the beam pushes you the other way
     jetAccel: 34, jetGravity: 0.45, jetMax: 26,
     // Unleashed: pull the plate off (the hand must travel pullDist away from where it took hold)
-    pullDist: 0.16, groundPush: 11, groundPushMax: 3.4, ultFrom: 0.7, ultRamp: 0.33, ultRampMax: 2, ultKnock: 7, ultTime: 6, ultDps: 320, ultWidth: 1.3, ultNear: 1.5, ultRange: 150, ultGravity: 0.3,
+    pullDist: 0.16, groundPush: 11, groundPushMax: 3.4, ultFrom: 0.7, ultRamp: 0.33, ultRampMax: 2, ultKnock: 7, ultTime: 6, ultDps: 320, ultWidth: 2.6, ultNear: 1.8, ultRange: 150, ultGravity: 0.3,
   },
   enemy: {
     hpMul: 1.65, bossHpMul: 1.3, // 0.19: enemies last longer (asked for: 'more durable, not damage sponges'). Players' damage is unchanged

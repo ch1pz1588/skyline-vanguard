@@ -37,7 +37,7 @@ const e0 = await ev(other, () => window.__SV.game.enemies.list.filter((e) => e.a
 const pz = await ev(other, () => { const g = window.__SV.game; return { paused: g.paused, menu: g.menuOpen, blocked: g.player.inputBlocked, pauseShown: g.pause.isOpen }; });
 const e1 = await ev(other, () => window.__SV.game.enemies.list.filter((e) => e.alive).map((e) => [e.pos.x, e.pos.z]));
 const movedE = e0.some((p, i) => e1[i] && Math.hypot(p[0] - e1[i][0], p[1] - e1[i][1]) > 0.05); const hostP = await ev(lead, () => window.__SV.game.paused);
-check('a squad mate\'s pause menu does not freeze the shared world (only their input stops)', !pz.paused && pz.menu && pz.blocked && pz.pauseShown && movedE && !hostP, JSON.stringify({ pz, movedE, hostP }));
+check('a squad mate\'s pause menu does not freeze the shared world, and since 0.28 it does not stop them moving either (their attacks are off while it is open: update9)', !pz.paused && pz.menu && !pz.blocked && pz.pauseShown && movedE && !hostP, JSON.stringify({ pz, movedE, hostP }));
 await ev(other, () => window.__SV.game.setPaused(false)); await pump(4);
 check('guest mirrors the host enemies', Math.abs(G.n - L.n) <= 1 && G.n >= 5, `host ${L.n} / guest ${G.n}`);
 check('guest sees the host objective', typeof G.obj === 'string' && G.obj.length > 3, G.obj);

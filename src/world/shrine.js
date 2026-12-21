@@ -21,7 +21,7 @@ export class Shrine {
     const y = HUB_SPAWN.y, colMat = new THREE.MeshLambertMaterial({ color: 0x1a2247 });
     const sign = new Panel(1.6, 0.22, 500); sign.interactive = false; sign.draw = (p) => { p.text('SPIRIT SHRINE', p.cw / 2, p.ch / 2, { size: 64, weight: 700, align: 'center', color: THEME.gold }); };
     this.sockets = HERO_IDS.map((id, k) => {
-      const phi = (55 + k * 17) * Math.PI / 180, R = 2.55; const x = HUB_SPAWN.x - R * Math.sin(phi), z = HUB_SPAWN.z - R * Math.cos(phi);
+      const phi = (40 + k * (280 / (HERO_IDS.length - 1))) * Math.PI / 180, R = 2.9; const x = HUB_SPAWN.x - R * Math.sin(phi), z = HUB_SPAWN.z - R * Math.cos(phi);
       const face = Math.atan2(HUB_SPAWN.x - x, HUB_SPAWN.z - z), r = rarityOf(id), root = new THREE.Group(); root.position.set(x, y, z); root.rotation.y = face; this.group.add(root);
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.62, 6), colMat); col.position.y = 0.31; root.add(col);
       const cap = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 6, 24), glowMat(r.color, 0.9)); cap.rotation.x = Math.PI / 2; cap.position.y = 0.63; root.add(cap);

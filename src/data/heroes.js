@@ -15,6 +15,8 @@ const kitSkills = (s1, s2, s3, ult, extra = {}) => [
   { id: 'ult', name: ult + '+', desc: `+20% ${ult} power and faster charge per rank.`, max: 2, cost: 2, req: ['focus'], mods: { ult: 0.2, charge: 0.1 }, x: 1, y: 2 },
 ];
 const pal = (name, suit, trim, glow, cost) => ({ name, suit, trim, glow, cost });
+/** 0.28: a tree for each of the seven new heroes: the shared spine (damage, health, the three moves, focus, the ultimate) with two skills only that hero has. */
+const sevenSkills = (n, u1, u2) => { const k = kitSkills(n[0], n[1], n[2], n[3]); k[5] = { ...u1, max: 3, cost: 1, req: ['tough'], x: 2, y: 1 }; k.push({ ...u2, max: 2, cost: 2, req: ['ult'], x: 2, y: 2 }); return k; };
 
 export const HEROES = {
   monkey: {
@@ -95,7 +97,7 @@ export const HEROES = {
     look: 'golem sh:rocks emb:quake glove:stone cracks crystals bulk:1.7 hands:1.3', colors: { suit: 0x50565e, trim: 0x30353b, glow: 0x6dff3c }, // (0.27.2: black stone, gamma-green fire in the cracks, green crystal growing out of him)
     blurb: 'A walking mountain of black stone with gamma fire burning in its cracks and crystal growing from its shoulders. Every jump cracks the street and every punch moves a car. The more he gets hit, the angrier and stronger he gets.',
     stats: { hp: 180, energy: 100, dmg: 1.05 }, spirit: { rarity: 'legendary', source: 'boss', hint: 'Sealed inside the Foundry Titan. Defeat the boss to free it', note: 2 },
-    move: { kit: 'leap', loco: { jumpMul: 1.6, maxJump: 12.5 } }, basic: { t: 'none', melee: 2.0, el: 'earth' },
+    move: { kit: 'leap', loco: { jumpMul: 1.85, maxJump: 15, hist: 6 } }, basic: { t: 'none', melee: 2.0, el: 'earth' }, // (0.28: jumps further and answers sooner: the push is averaged over 6 frames, not 8)
     noButtons: true, s: [], u: { n: 'Gamma Overload', t: 'quake', el: 'earth' }, p: { n: 'Unstoppable Rage', t: 'fury' }, // (0.20: the player's names; the id and the save stay 'earthshatter')
     controls: ['Push off the ground: huge jumps. Crouch for real + both grips, then let go: giant leap', 'Crushing Fists: hold a trigger and punch; a shockwave rolls ahead of your fist. Hits build rage',
       'Gamma Clap: hold both triggers (no grips) and clap your hands together: a pressure wave ahead, harder the closer they are. A full rage meter makes it far stronger',
@@ -212,9 +214,106 @@ export const HEROES = {
       { id: 'ult', name: 'Longer Burn', desc: '+1 s Optic Overload per rank.', max: 2, cost: 2, req: ['plate'], mods: { unleash: 1 }, x: 1, y: 2 },
     ],
   },
+  // ================================================================ 0.28: seven new heroes (heroes/seven.js). The briefs gave the moves and no buttons, so all seven
+  // share one scheme: TRIGGER = first base attack, GRIP (or A) = second, TRIGGER + GRIP on one hand = charge, let go to fire, ALL FOUR then thrust = ultimate.
+  riftrunner: {
+    id: 'riftrunner', name: 'Rift Runner', title: 'The Shadowstep', role: 'Skirmisher / Teleport', align: 'antihero',
+    look: 'rift emb:none glove:gauntlet glovec:1a1030 maskc:d8d0f0 pat:2 bulk:0.95', colors: { suit: 0x2a1a4a, trim: 0x8a5cff, glow: 0x45e6ff },
+    blurb: 'Never where you last saw him. He steps through rifts to strike, fights with two cutlasses, and the blade on his tail picks off whatever gets close. Fast, hard to pin down, and easy to hurt.',
+    stats: { hp: 85, energy: 110, dmg: 1 }, spirit: { rarity: 'epic', source: 'world', hint: 'On the HQ roof with the other new arrivals', note: 4 },
+    move: { kit: 'none', loco: { jumpMul: 1.2 } }, basic: { t: 'none', dmg: 16, el: 'void' }, noButtons: true, s: [], u: { n: 'Dimensional Chaos', t: 'cataclysm' }, p: { n: 'Unpredictable', t: 'none' },
+    controls: ['Shadow Punch: hold a TRIGGER and punch toward a demon up to 10 m away: you step through a rift to it and hit it', 'Rift Dash: press A: you step 8 m the way you are looking (1.2 s between dashes)',
+      'Cutlasses: hold a GRIP and that hand holds a cutlass: swing it', 'Tail blade: by itself, every 1.4 s it stabs the nearest demon within 5 m that you can see',
+      'Rift Strike (charge): hold TRIGGER + GRIP on one hand, point at a demon, let go: you step to it and strike, and it is knocked back. A longer charge reaches further and hits harder',
+      'Dimensional Chaos (ultimate): hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward: Rift Blitz, a strike on every demon near you, then back where you started',
+      'Passive Unpredictable: after 3 rift steps your next attack does 60% more'],
+    palettes: [pal('Riftlight', 0x2a1a4a, 0x8a5cff, 0x45e6ff, 0), pal('Ember Step', 0x3a1614, 0xff7a3a, 0xffd24a, 400), pal('Ghostline', 0xdfe6f2, 0x6a7aa0, 0x7dffe0, 800)],
+    skills: sevenSkills(['Shadow Punch', 'Cutlasses', 'Rift Strike', 'Dimensional Chaos'], { id: 'blink', name: 'Long Step', desc: '+1.5 m to every rift step per rank.', mods: { blink: 1.5 } }, { id: 'edge', name: 'Sleight', desc: 'Unpredictable hits 20% harder per rank.', mods: { unpred: 0.2 } }),
+  },
+  mysticwarden: {
+    id: 'mysticwarden', name: 'Mystic Warden', title: 'The Arcane Master', role: 'Caster / Control', align: 'hero',
+    look: 'warden emb:none glove:gauntlet glovec:0f3a3a capec:0e5a58 trim2c:f2ead2 pat:1 bulk:1.05', colors: { suit: 0x124a4a, trim: 0xd9b24a, glow: 0x5affd0 },
+    blurb: 'A keeper of doorways. Bolts from the hands, a shield of light, portals that send shots back where they came from, and a vortex that gathers a whole street into one place.',
+    stats: { hp: 100, energy: 130, dmg: 1 }, spirit: { rarity: 'epic', source: 'world', hint: 'On the HQ roof with the other new arrivals', note: 5 },
+    move: { kit: 'none' }, basic: { t: 'none', dmg: 12, el: 'light' }, noButtons: true, s: [], u: { n: 'Eye of Eternity', t: 'cataclysm' }, p: { n: 'Master of Dimensions', t: 'none' },
+    controls: ['Mystic Bolts: hold a TRIGGER: bolts from that hand, five a second', 'Arcane Shield: hold a GRIP: a disc of light in front of that hand stops shots that reach it',
+      'Portal Blast (charge): hold TRIGGER + GRIP on one hand: a portal opens in front of it. Aim the hand and let go: the blast goes through everything in a line',
+      'Eye of Eternity (ultimate): hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward: a vortex drags demons together, Crimson Bind holds them, Astral Barrage rains on them',
+      'Passive Master of Dimensions: every 3 s a shot about to hit you goes into a small portal and comes out at whoever fired it'],
+    palettes: [pal('Deepwater', 0x124a4a, 0xd9b24a, 0x5affd0, 0), pal('Dusk Saffron', 0x4a2a12, 0xf2c14a, 0xffe9a0, 400), pal('Moonstone', 0x2c3350, 0xc9d2e3, 0x9fb8ff, 800)],
+    skills: sevenSkills(['Mystic Bolts', 'Arcane Shield', 'Portal Blast', 'Eye of Eternity'], { id: 'ward', name: 'Wide Ward', desc: 'The shield is 15% wider per rank.', mods: { ward: 0.15 } }, { id: 'redirect', name: 'Quick Portals', desc: 'Shots are sent back 0.5 s sooner per rank.', mods: { redirect: 0.5 } }),
+  },
+  chaosweaver: {
+    id: 'chaosweaver', name: 'Chaos Weaver', title: 'The Unmaker', role: 'Caster / Telekinesis', align: 'antihero',
+    look: 'weaver emb:none glove:gauntlet glovec:2a0a18 capec:7a1230 hair:2a0f14 skin:e0b090 pat:5 bulk:0.92', colors: { suit: 0x3a1024, trim: 0xb8324a, glow: 0xff2a4a },
+    blurb: 'She holds things without touching them and lets go when it suits her. Red bolts, a ball of chaos that grows between her hands, and a grip that lifts demons and cars alike.',
+    stats: { hp: 95, energy: 130, dmg: 1 }, spirit: { rarity: 'legendary', source: 'world', hint: 'On the HQ roof with the other new arrivals', note: 6 },
+    move: { kit: 'none' }, basic: { t: 'none', dmg: 11, el: 'chaos' }, noButtons: true, s: [], u: { n: 'Reality Collapse', t: 'cataclysm' }, p: { n: 'Unstable Energy', t: 'none' },
+    controls: ['Crimson Bolts: hold a TRIGGER: bolts from that hand, six a second', 'Telekinetic Grip: point at a demon or a car within 20 m and hold the GRIP: it lifts and follows your hand. Swing and let go to throw it',
+      'Chaos Surge (charge): bring your hands together and hold BOTH TRIGGERS: a ball grows between them (up to 2 s). Let go: it flies where your hands point and bursts; longer charge, bigger burst',
+      'Reality Collapse (ultimate): hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward: Chaos Storm blasts everything near you, Telekinetic Prison holds it in the air, Reality Break throws it away',
+      'Passive Unstable Energy: 8 bolt hits fill it; your next attack is half as strong again and bursts'],
+    palettes: [pal('Bloodmoon', 0x3a1024, 0xb8324a, 0xff2a4a, 0), pal('Nightshade', 0x1c1430, 0x7a4ad0, 0xd070ff, 400), pal('Bone & Ash', 0xd8d2c8, 0x4a4650, 0xff6a3a, 800)],
+    skills: sevenSkills(['Crimson Bolts', 'Telekinetic Grip', 'Chaos Surge', 'Reality Collapse'], { id: 'grip', name: 'Heavy Hand', desc: 'Thrown things hit 25% harder per rank.', mods: { grip: 0.25 } }, { id: 'unstable', name: 'Volatile', desc: 'The Unstable Energy burst is 1 m wider per rank.', mods: { unstable: 1 } }),
+  },
+  shadowclaw: {
+    id: 'shadowclaw', name: 'Shadowclaw', title: 'The Night Hunter', role: 'Melee / Counter', align: 'hero',
+    look: 'lynx emb:none glove:talons glovec:1a2238 maskc:c8ccd8 fur:d8d4c8 pat:6 bulk:1.08', colors: { suit: 0x1d2a4a, trim: 0xe0a030, glow: 0xffb02e },
+    blurb: 'A hunter in a cat mask. Fast claws, a pounce you aim, and a guard that drinks in every hit and gives it back all at once.',
+    stats: { hp: 115, energy: 105, dmg: 1 }, spirit: { rarity: 'epic', source: 'world', hint: 'On the HQ roof with the other new arrivals', note: 2 },
+    move: { kit: 'crawl', loco: { jumpMul: 1.35, maxJump: 9, cling: true } }, basic: { t: 'talons', dmg: 15, el: 'force', melee: 1.25 }, noButtons: true, s: [], u: { n: "Panther's Wrath", t: 'cataclysm' }, p: { n: 'Kinetic Absorption', t: 'none' },
+    controls: ['Kinetic Claws: hold a TRIGGER and swipe through a demon: light, fast slashes with either hand', 'Grip on a wall: the claws hold on, pull to climb',
+      'Kinetic Counter: hold BOTH GRIPS with your wrists crossed: you take 70% less (up to 2.5 s). Uncross them: a burst throws back everything within 5 m, harder the more you soaked up',
+      'Pounce Strike (charge): hold TRIGGER + GRIP on one hand, point where you want to go, let go: you spring that way; the first demon you reach takes the hit and is knocked back',
+      "Panther's Wrath (ultimate): hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward: Shadow Rush from demon to demon, a Kinetic Explosion, then Predator Mode for 10 s (faster, quicker claws, +50% claw damage)",
+      'Passive Kinetic Absorption: 30% of the damage you take is stored (up to 100). It makes your next pounce, counter or ultimate up to twice as strong'],
+    palettes: [pal('Midnight', 0x1d2a4a, 0xe0a030, 0xffb02e, 0), pal('Snowline', 0xcfd4dc, 0x5a6478, 0x7ddcff, 400), pal('Rosewood', 0x4a1c22, 0xd9a48a, 0xff6a5a, 800)],
+    skills: sevenSkills(['Kinetic Claws', 'Kinetic Counter', 'Pounce Strike', "Panther's Wrath"], { id: 'absorb', name: 'Deep Reserves', desc: 'Stores 10% more of the damage you take per rank.', mods: { absorb: 0.1 } }, { id: 'predator', name: 'Long Hunt', desc: 'Predator Mode lasts 3 s longer per rank.', mods: { predator: 3 } }),
+  },
+  chaosmerc: {
+    id: 'chaosmerc', name: 'Chaos Mercenary', title: 'Maximum Mayhem', role: 'Hybrid / Sustain', align: 'antihero',
+    look: 'merc emb:none glove:gauntlet glovec:16181c trim2c:f2f2f2 pat:0 bulk:1.12', colors: { suit: 0xe0a81e, trim: 0x18a0a0, glow: 0x4affea },
+    blurb: 'Two swords, two pistols, a bag of things that go off, and a body that will not stay hurt. Nobody knows what he will do next, him least of all.',
+    stats: { hp: 120, energy: 110, dmg: 1 }, spirit: { rarity: 'rare', source: 'world', hint: 'On the HQ roof with the other new arrivals', note: 1 },
+    move: { kit: 'none' }, basic: { t: 'none', dmg: 14, el: 'force' }, noButtons: true, s: [], u: { n: 'Maximum Mayhem', t: 'cataclysm' }, p: { n: 'Regenerative Healing', t: 'none' },
+    controls: ['Quick Draw: pull a TRIGGER (grip open): a pistol in that hand fires a three-shot burst; hold it for burst after burst', 'Dual Katanas: hold a GRIP and that hand holds a katana: swing it. Both hands for two',
+      'Explosive Surprise (charge): hold TRIGGER + GRIP on one hand: a bomb grows in it. Swing and let go to throw it; it goes off on the first thing it hits',
+      'Maximum Mayhem (ultimate): hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward: Blade Frenzy cuts everything round you, Bullet Storm fires in every direction, then you vanish in smoke and come out behind a demon',
+      'Passive Regenerative Healing: you heal 0.6% of your health a second, 2% a second once you have not been hit for 4 s'],
+    palettes: [pal('Hazard', 0xe0a81e, 0x18a0a0, 0x4affea, 0), pal('Grape Soda', 0x5a2a8a, 0xf26aa0, 0xffd24a, 400), pal('Static', 0x2a2c30, 0xe8e8e8, 0xff4a4a, 800)],
+    skills: sevenSkills(['Quick Draw', 'Dual Katanas', 'Explosive Surprise', 'Maximum Mayhem'], { id: 'mag', name: 'Extended Mags', desc: '+1 shot in every burst per rank.', mods: { mag: 1 } }, { id: 'heal', name: 'Walk It Off', desc: 'You regenerate 25% faster per rank.', mods: { heal: 0.25 } }),
+  },
+  voidfang: {
+    id: 'voidfang', name: 'Voidfang', title: 'The Living Dark', role: 'Bruiser / Reach', align: 'antihero',
+    look: 'voidf emb:none glove:talons glovec:0a1418 cracks pat:0 bulk:1.5 hands:1.3', colors: { suit: 0x0f2228, trim: 0xd8e8e0, glow: 0x2affc8 },
+    blurb: 'Something that wears a shape. Huge claws, tendrils that reach across a street and drag things back, and a form that swells when it is angry. Its biggest hits are slow, and you can see them coming.',
+    stats: { hp: 150, energy: 100, dmg: 1 }, spirit: { rarity: 'legendary', source: 'world', hint: 'On the HQ roof with the other new arrivals', note: 0 },
+    move: { kit: 'none', loco: { jumpMul: 1.1 } }, basic: { t: 'talons', dmg: 24, el: 'force', melee: 1.7 }, noButtons: true, s: [], u: { n: 'Symbiote Unleashed', t: 'cataclysm' }, p: { n: 'Living Symbiote', t: 'none' },
+    controls: ['Symbiote Claws: hold a TRIGGER and swipe through a demon: heavy slashes', 'Tendril Whip: hold a GRIP and crack that hand like a whip: a tendril lashes 8 m the way you swung',
+      'Tendril Launch (charge): hold TRIGGER + GRIP on one hand, point, let go: tendrils shoot out, seize up to five demons in front of you and drag them to you',
+      'Symbiote Unleashed (ultimate): hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward: Tendril Storm lashes everything round you, Devouring Grip drags the strongest one in and hurls it, then Monster Form for 12 s (bigger, +40% damage, more reach and knockback)',
+      'Passive Living Symbiote: 5 hits in a row and your next attack reaches further and throws harder'],
+    palettes: [pal('Abyss', 0x0f2228, 0xd8e8e0, 0x2affc8, 0), pal('Tar & Gold', 0x18140e, 0xe8d8b0, 0xffc02e, 400), pal('Pale Thing', 0xbfc8c8, 0x2a3438, 0xff4ab0, 800)],
+    skills: sevenSkills(['Symbiote Claws', 'Tendril Whip', 'Tendril Launch', 'Symbiote Unleashed'], { id: 'reach', name: 'Long Tendrils', desc: '+2 m to the whip and the launch per rank.', mods: { reach: 2 } }, { id: 'monster', name: 'It Grows', desc: 'Monster Form lasts 3 s longer per rank.', mods: { monster: 3 } }),
+  },
+  infernowraith: {
+    id: 'infernowraith', name: 'Inferno Wraith', title: 'The Lantern of Judgment', role: 'Mid-range / Control', align: 'antihero',
+    look: 'wraith emb:none glove:gauntlet glovec:1c1c20 capec:2a2226 trim2c:6a6e78 cape:tattered pat:0 bulk:1.2', colors: { suit: 0x2c2a2e, trim: 0x4a4e58, glow: 0xff7a1e },
+    blurb: 'An iron lantern where a head should be, and a fire in it that judges. Burning chains pull the guilty close; what happens next is brief.',
+    stats: { hp: 125, energy: 115, dmg: 1 }, spirit: { rarity: 'legendary', source: 'world', hint: 'On the HQ roof with the other new arrivals', note: 3 },
+    move: { kit: 'none' }, basic: { t: 'none', dmg: 18, el: 'fire' }, noButtons: true, s: [], u: { n: 'Judgment of the Damned', t: 'cataclysm' }, p: { n: 'Burning Spirit', t: 'none' },
+    controls: ['Hellfire Punch: hold a TRIGGER and punch: a wave of fire rolls 10 m ahead of your fist', 'Chain Whip: hold a GRIP and crack that hand like a whip: a burning chain sweeps 7 m in front of you',
+      'Infernal Chain (charge): hold TRIGGER + GRIP on one hand, point at a demon, let go: a chain flies to it and drags it to you. Longer charge, longer chain and a harder pull',
+      'Judgment of the Damned (ultimate): hold both grips and both triggers until the big crosshair turns red, then thrust both hands forward: Hellfire Eruption, then Chain Judgment drags every demon near you in, then Flame Reaper spins burning chains round you',
+      'Passive Burning Spirit: 6 hits fill it; your next attack lets out a burst of fire'],
+    palettes: [pal('Forge Iron', 0x2c2a2e, 0x4a4e58, 0xff7a1e, 0), pal('Grave Light', 0x1e2a2c, 0x566a6c, 0x5affb0, 400), pal('Cold Flame', 0x20222e, 0x5a6080, 0x5aa0ff, 800)],
+    skills: sevenSkills(['Hellfire Punch', 'Chain Whip', 'Infernal Chain', 'Judgment of the Damned'], { id: 'chain', name: 'Long Chain', desc: '+3 m to every chain per rank.', mods: { chain: 3 } }, { id: 'burnx', name: 'Hotter Fire', desc: 'The Burning Spirit burst is 25% stronger per rank.', mods: { burnx: 0.25 } }),
+  },
 };
 /** The seven collectible heroes (in the order their spirits are easiest to reach; Redline was added last, in 0.15). The monkey is not collectible: it is the default form. */
-export const HERO_IDS = ['threadrunner', 'bastion', 'earthshatter', 'razorback', 'aetherion', 'tempestforge', 'redline', 'dealer'];
+export const HERO_IDS = ['threadrunner', 'bastion', 'earthshatter', 'razorback', 'aetherion', 'tempestforge', 'redline', 'dealer', 'riftrunner', 'mysticwarden', 'chaosweaver', 'shadowclaw', 'chaosmerc', 'voidfang', 'infernowraith'];
+/** The seven added in 0.28. */
+export const NEW_IDS = HERO_IDS.slice(8);
 /** Spirit rarities: how hard each spirit is to get (colours shared with gear). */
 export const SPIRIT_RARITY = {
   common: { name: 'Common', color: 0xc9d2e3, rank: 0 }, rare: { name: 'Rare', color: 0x4ea3ff, rank: 1 }, epic: { name: 'Epic', color: 0xb35cff, rank: 2 },
@@ -223,7 +322,7 @@ export const SPIRIT_RARITY = {
 /** Where each kind of spirit comes from (spirit.source in each hero). */
 export const SPIRIT_SOURCES = { world: 'Found in the city', secret: 'Hidden in a secret place', enemies: 'Breaks free from defeated enemies', challenge: 'Reward for a challenge', boss: 'Dropped by a boss', event: 'Appears during a special event' };
 /** Spirits that sit in the city from the start (the others are earned: enemies, challenges, the boss, events). */
-export const LIVE_SPIRITS = ['threadrunner', 'aetherion', 'redline', 'dealer'];
+export const LIVE_SPIRITS = ['threadrunner', 'aetherion', 'redline', 'dealer', 'riftrunner', 'mysticwarden', 'chaosweaver', 'shadowclaw', 'chaosmerc', 'voidfang', 'infernowraith'];
 export const FORM_IDS = ['monkey', ...HERO_IDS];
 for (const id of FORM_IDS) { const h = HEROES[id]; if (h.s) h.s = h.s.map((a) => ({ ...a, desc: a.desc || describe(a) })); }
 
